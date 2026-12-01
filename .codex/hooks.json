@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node 'F:\\Projetos\\connectioncyber-staging\\.codex\\hooks\\block-production.mjs'"
+            "command": "node 'F:\\newproject\\connectioncyber\\connectioncyber-staging\\.codex\\hooks\\block-production.mjs'"
           }
         ]
       }
