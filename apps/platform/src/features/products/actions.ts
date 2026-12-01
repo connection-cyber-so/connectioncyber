@@ -6,7 +6,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { requireCurrentTenantId } from '@/lib/tenant';
-import { productSchema } from './validations';
+import { productSchema, productUpdateSchema } from './validations';
 import { createProduct, deleteProduct, updateProduct } from './service';
 import type { UpdateProductInput } from './types';
 
@@ -49,7 +49,7 @@ export async function createProductAction(
 }
 
 export async function updateProductAction(id: string, input: UpdateProductInput) {
-  const parsedInput = productSchema.partial().parse(input);
+  const parsedInput = productUpdateSchema.parse(input);
   const supabase = await createClient();
   const product = await updateProduct(supabase, id, parsedInput);
   revalidatePath('/products');
