@@ -68,6 +68,24 @@ jobs:
       - run: npm run lint -- --no-cache
       - run: npm run build
 
+  loja:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/loja
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/loja/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run type-check
+      - run: npm run lint
+      - run: npm run build
+
   critical-contracts:
     runs-on: ubuntu-latest
     strategy:
@@ -97,7 +115,7 @@ jobs:
       - name: Runtime dependency audit
         shell: bash
         run: |
-          for app in site platform portal; do
+          for app in site platform portal loja; do
             npm --prefix "apps/$app" audit --omit=dev --audit-level=high
           done
       - name: Generated SQL must stay untracked
