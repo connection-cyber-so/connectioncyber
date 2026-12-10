@@ -1,0 +1,201 @@
+/* Painel do admin: mais largo que as telas de conta, tabelas com rolagem no celular. */
+
+.topo {
+  justify-content: space-between;
+}
+
+.linkTopo {
+  font-weight: 650;
+  color: var(--papel-claro);
+  text-underline-offset: 0.25em;
+}
+
+.pagina {
+  max-width: 68rem;
+  padding-block: clamp(2rem, 6vw, 3.5rem);
+}
+
+.titulo {
+  font-size: var(--t3);
+  font-weight: 800;
+  font-stretch: 72%;
+  line-height: 1.05;
+  color: var(--tinta);
+}
+
+.metricas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.metricas div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.9rem 1rem;
+  background: var(--papel-claro);
+  border: 2px solid var(--linha);
+  border-top: 4px solid var(--tinta);
+}
+
+.metricas span {
+  color: var(--grafite-suave);
+  font-size: var(--t-1);
+}
+
+.metricas strong {
+  font-size: var(--t2);
+  font-weight: 900;
+  font-stretch: 62%;
+  color: var(--tinta);
+}
+
+.secao {
+  margin-top: 2.5rem;
+}
+
+.subtitulo {
+  font-size: var(--t1);
+  font-weight: 800;
+  font-stretch: 80%;
+  color: var(--tinta);
+  padding-bottom: 0.4rem;
+  border-bottom: 2px solid var(--tinta);
+}
+
+.discreto {
+  font-size: var(--t-1);
+  color: var(--grafite-suave);
+}
+
+p.discreto {
+  margin-top: 0.6rem;
+}
+
+.rolagem {
+  overflow-x: auto;
+  margin-top: 0.75rem;
+}
+
+.tabela {
+  width: 100%;
+  min-width: 44rem;
+  border-collapse: collapse;
+}
+
+.tabela th,
+.tabela td {
+  padding: 0.55rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--linha);
+}
+
+.tabela th {
+  font-size: var(--t-1);
+  color: var(--grafite-suave);
+  font-weight: 650;
+}
+
+.vencido td {
+  color: var(--grafite-suave);
+}
+
+.grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.9rem;
+  margin-top: 1rem;
+}
+
+.grade label,
+.inline label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-weight: 650;
+}
+
+.grade input,
+.grade select,
+.inline input {
+  padding: 0.6rem 0.7rem;
+  font: inherit;
+  font-weight: 400;
+  color: var(--grafite);
+  background: var(--papel-claro);
+  border: 2px solid var(--linha);
+}
+
+.largo {
+  grid-column: 1 / -1;
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.botao,
+.botaoPequeno,
+.botaoPequenoPerigo {
+  font-family: var(--fonte);
+  font-weight: 750;
+  border: 0;
+  cursor: pointer;
+  color: var(--papel-claro);
+  background: var(--tinta);
+}
+
+.botao {
+  padding: 0.8rem 1.2rem;
+  font-size: var(--t0);
+}
+
+.botaoPequeno,
+.botaoPequenoPerigo {
+  padding: 0.45rem 0.75rem;
+  font-size: var(--t-1);
+}
+
+.botaoPequenoPerigo {
+  background: #b3261e;
+}
+
+.botao:disabled,
+.botaoPequeno:disabled,
+.botaoPequenoPerigo:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.revogar summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: #8c1d18;
+}
+
+.ok,
+.erro {
+  flex-basis: 100%;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font-weight: 550;
+}
+
+.ok {
+  background: #dff3ea;
+  color: #0a5a41;
+  border-left: 4px solid var(--caixa);
+}
+
+.erro {
+  background: #fbe9e7;
+  color: #8c1d18;
+  border-left: 4px solid #b3261e;
+}

@@ -2382,3 +2382,17 @@ Pendências: ligar as telas `DemoPos` e `DemoCash` às RPCs exige mudar testes `
 
 Próxima ação: decidir como ligar as telas demo às RPCs (opção A: ajustar testes `demo-*` para permitir o serviço; opção B: tela nova ligada às RPCs). Commit e push aguardam "commit local" e "push".
 <!-- PDV-ERP-END -->
+
+<!-- M55-LOJA-START -->
+## M55 — Loja ConnectionCyber em /loja (10/12/2026)
+
+Estado: **G0, G1 e G2 feitos. 0070 aplicada no staging `ozvylnaipubrmaadikvk` em 10/12/2026 (preflight OK, migration OK, teste OK com rollback, verificação pós-aplicação 7/7 OK); production intocada; nada commitado** (ramo `feat/m55-loja`).
+
+Escopo: a loja do antigo `portal-vendas` vira `apps/loja` (Next 16, porta 3031, `basePath /loja`). Tabelas `loja_*` na migration 0070 (assinaturas, pagamentos, direitos, webhooks, auditoria), dono em `public.users`, admin pelo papel `admin` em `user_roles`. Parecer: `PARECER-TECNICO-M55-LOJA-CONNECTIONCYBER.md`.
+
+Evidência: `apps/loja` com test 27/27 + 18/18 (banco), type-check, lint e build limpos; audit sem vulnerabilidade; teste HTTP local sob `/loja` OK. SQL 0070: preflight, migration, teste e rollback em PGlite sem resíduo. CI: job `loja` em `quality.yml`.
+
+Riscos: webhook único por aplicação no Mercado Pago (decidir roteamento antes do G5); rewrite `/loja` no `apps/site`; clientes do Supabase antigo não migram sozinhos.
+
+Próxima ação: G3 — painel `apps/platform` com a loja e o financeiro (contas a pagar e a receber, 10 contratos de R$ 110, vencimento dia 21 ou próximo dia útil). `portal-vendas-staging` (`vkjkwtskqaeuqsarnvsb`) pausado em 10/12/2026, retomável até 14/01/2028. Commit e push aguardam "commit local" e "push".
+<!-- M55-LOJA-END -->

@@ -1,0 +1,315 @@
+.secao {
+  position: relative;
+  overflow: hidden; /* a pilha em 3D pode passar da borda; nada de rolagem lateral */
+  padding-block: clamp(3rem, 8vw, 5.5rem);
+  background: var(--tinta-escura);
+  color: var(--papel-claro);
+  scroll-margin-top: 3.75rem;
+}
+
+/* faixa com as 4 cores do simbolo no topo da secao */
+.secao::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: var(--faixa-marca);
+}
+
+.secao :focus-visible {
+  outline-color: var(--etiqueta);
+}
+
+.topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem 3rem;
+}
+
+.titulo {
+  font-size: var(--t3);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 1.1;
+}
+
+.apoio {
+  margin-top: 0.6rem;
+  max-width: 52ch;
+  opacity: 0.85;
+}
+
+/* ---------- Abas dos negocios ---------- */
+.abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.aba {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0.55rem 1rem;
+  text-align: left;
+  background: transparent;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  border-radius: 0.6rem;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.aba:hover {
+  border-color: var(--etiqueta);
+}
+
+.aba[aria-selected="true"] {
+  background: var(--etiqueta);
+  border-color: var(--etiqueta);
+  color: var(--tinta-escura);
+}
+
+.abaNome {
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.abaRamo {
+  font-size: var(--t-1);
+  opacity: 0.8;
+}
+
+/* ---------- Lista de camadas e palco ---------- */
+.painel {
+  display: grid;
+  grid-template-columns: minmax(15rem, 21rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem clamp(1.5rem, 4vw, 3.5rem);
+  margin-top: clamp(2rem, 5vw, 3rem);
+}
+
+.camadas {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.camada {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  width: 100%;
+  padding: 0.9rem 1rem;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  border-radius: 0.75rem;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.camada[data-destaque="true"] {
+  border-color: var(--etiqueta);
+  background: rgba(246, 133, 31, 0.12);
+}
+
+.camada[aria-pressed="true"] {
+  background: var(--etiqueta);
+  border-color: var(--etiqueta);
+  color: var(--tinta-escura);
+}
+
+.numero {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  background: var(--papel-claro);
+  color: var(--tinta-escura);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.camadaTitulo {
+  display: block;
+  font-weight: 700;
+}
+
+.camadaTexto {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.92rem;
+  opacity: 0.82;
+}
+
+/* O palco e o container: os tamanhos em cqi acompanham a largura dele. */
+.palco {
+  container-type: inline-size;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  aspect-ratio: 1 / 0.7;
+  perspective: 2600px;
+}
+
+/* Vista em camadas: a pilha deitada em perspectiva isometrica, menor para caber no palco.
+   data-plana: a camada escolhida fica de frente, no tamanho do palco. */
+.pilha {
+  --vao: 17cqi; /* distancia entre as camadas separadas */
+  --vao-junto: 1.2cqi; /* distancia com a pilha fechada */
+  --queda: 40cqi; /* de onde a camada cai na montagem */
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  transform-style: preserve-3d;
+  transform: translateY(14cqi) rotateX(56deg) rotateZ(-38deg) scale(0.6);
+  transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.pilha[data-plana="true"] {
+  transform: translateY(0) rotateX(0deg) rotateZ(0deg) scale(1);
+}
+
+.tela {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 1.2cqi;
+  background: var(--papel);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.25),
+    0 2cqi 5cqi rgba(0, 0, 0, 0.45);
+  transform: translateZ(calc(var(--k) * var(--vao)));
+  transition:
+    transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 0.4s,
+    filter 0.4s,
+    box-shadow 0.4s;
+  cursor: zoom-in;
+}
+
+.tela[data-estado="destaque"] {
+  transform: translateZ(calc(var(--k) * var(--vao) + 3cqi));
+  box-shadow:
+    0 0 0 0.5cqi var(--etiqueta),
+    0 3cqi 6cqi rgba(0, 0, 0, 0.5);
+}
+
+.tela[data-estado="apagada"] {
+  opacity: 0.35;
+  filter: saturate(0.3);
+}
+
+.tela[data-estado="oculta"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tela[data-estado="foco"] {
+  transform: translateZ(0);
+  cursor: zoom-out;
+}
+
+.imagem {
+  object-fit: cover;
+  object-position: top left;
+}
+
+/* numero da camada, o mesmo da lista */
+.selo {
+  position: absolute;
+  top: 2cqi;
+  left: 2cqi;
+  display: grid;
+  place-items: center;
+  width: 5.5cqi;
+  height: 5.5cqi;
+  border-radius: 50%;
+  background: var(--etiqueta);
+  color: var(--tinta-escura);
+  font-size: 3cqi;
+  font-weight: 800;
+  box-shadow: 0 0.4cqi 1cqi rgba(0, 0, 0, 0.35);
+  transition: opacity 0.3s;
+}
+
+.tela[data-estado="foco"] .selo {
+  opacity: 0;
+}
+
+/* Montagem: so com JavaScript e sem preferencia por menos movimento. */
+.pilha[data-fase="espera"] .tela {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pilha[data-fase="montar"] .tela {
+    animation: montar 3.4s cubic-bezier(0.3, 0.7, 0.2, 1) calc(var(--k) * 0.5s) backwards;
+  }
+}
+
+@keyframes montar {
+  0% {
+    opacity: 0;
+    transform: translateZ(calc(var(--k) * var(--vao-junto) + var(--queda)));
+  }
+  40% {
+    opacity: 1;
+    transform: translateZ(calc(var(--k) * var(--vao-junto)));
+  }
+  62% {
+    transform: translateZ(calc(var(--k) * var(--vao-junto)));
+  }
+  100% {
+    opacity: 1;
+    transform: translateZ(calc(var(--k) * var(--vao)));
+  }
+}
+
+.dica {
+  grid-column: 2;
+  text-align: center;
+  font-size: var(--t-1);
+  opacity: 0.75;
+}
+
+@media (max-width: 56rem) {
+  .painel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .palco {
+    order: -2;
+  }
+  .dica {
+    order: -1;
+    grid-column: auto;
+    margin-bottom: 1rem;
+  }
+}
+
+/* Botao Testar sistema: mesmo tamanho dos cards, vidro laranja, texto preto. */
+.testar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.9rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(247 148 29 / 0.85);
+  background: linear-gradient(135deg, rgb(247 148 29 / 0.75), rgb(247 148 29 / 0.45));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
+  color: #111;
+  text-decoration: none;
+  transition: background 0.2s;
+}
+.testar:hover, .testar:focus-visible {
+  background: linear-gradient(135deg, rgb(247 148 29 / 0.9), rgb(247 148 29 / 0.6));
+}
+.testarNome { font-size: 0.85rem; font-weight: 600; }
+.testarTexto { font-size: 1.05rem; font-weight: 800; }

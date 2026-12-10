@@ -1,0 +1,27 @@
+.caixa {
+  position: relative;
+}
+
+.caixa input {
+  padding-right: 5.5rem;
+}
+
+.mostrar {
+  position: absolute;
+  top: 50%;
+  right: 0.4rem;
+  transform: translateY(-50%);
+  padding: 0.35rem 0.6rem;
+  font-family: var(--fonte);
+  font-size: var(--t-1);
+  font-weight: 700;
+  color: var(--tinta);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.mostrar:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}

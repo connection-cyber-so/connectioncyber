@@ -1,0 +1,188 @@
+/* Area do assinante: assinatura, produtos, pagamentos e cancelar. */
+
+.aviso {
+  margin-top: 1.25rem;
+}
+
+.aviso a {
+  color: inherit;
+  font-weight: 700;
+  text-underline-offset: 0.2em;
+}
+
+.secao {
+  margin-top: 2.25rem;
+}
+
+.subtitulo {
+  font-size: var(--t1);
+  font-weight: 800;
+  font-stretch: 80%;
+  color: var(--tinta);
+  padding-bottom: 0.4rem;
+  border-bottom: 2px solid var(--tinta);
+}
+
+.vazio {
+  margin-top: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  color: var(--grafite-suave);
+}
+
+.cartao {
+  margin-top: 1rem;
+  padding: 1rem;
+  background: var(--papel-claro);
+  border: 2px solid var(--linha);
+}
+
+.cartaoTopo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.selo {
+  padding: 0.15rem 0.55rem;
+  font-size: var(--t-1);
+  font-weight: 700;
+  background: var(--linha);
+  color: var(--grafite);
+}
+
+.selo[data-status="authorized"] {
+  background: #dff3ea;
+  color: #0a5a41;
+}
+
+.selo[data-status="paused"] {
+  background: #fff1cc;
+  color: #6b4a00;
+}
+
+.selo[data-status="cancelled"] {
+  background: #ececec;
+  color: #4a4a4a;
+}
+
+.dados {
+  margin: 0.75rem 0 0;
+}
+
+.dados div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.35rem;
+  border-bottom: 1px dashed var(--linha);
+}
+
+.dados dt {
+  color: var(--grafite-suave);
+}
+
+.dados dd {
+  margin: 0;
+  font-weight: 650;
+  text-align: right;
+}
+
+.lista {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.55rem;
+  border-bottom: 1px solid var(--linha);
+  font-weight: 600;
+}
+
+.discreto {
+  font-size: var(--t-1);
+  font-weight: 400;
+  color: var(--grafite-suave);
+}
+
+p.discreto {
+  margin-top: 0.75rem;
+}
+
+.tabela {
+  width: 100%;
+  margin-top: 0.75rem;
+  border-collapse: collapse;
+}
+
+.tabela th,
+.tabela td {
+  padding: 0.5rem 0.25rem;
+  text-align: left;
+  border-bottom: 1px solid var(--linha);
+}
+
+.tabela th {
+  font-size: var(--t-1);
+  color: var(--grafite-suave);
+  font-weight: 650;
+}
+
+.cancelar {
+  margin-top: 1rem;
+}
+
+.cancelar summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: #8c1d18;
+  text-underline-offset: 0.25em;
+}
+
+.cancelarForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  margin-top: 0.9rem;
+}
+
+.motivos {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.opcao {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.botaoPerigo {
+  padding: 0.8rem 1rem;
+  font-family: var(--fonte);
+  font-weight: 750;
+  font-size: var(--t0);
+  background: #b3261e;
+  color: #fff;
+  border: 0;
+  cursor: pointer;
+}
+
+.botaoPerigo:hover {
+  background: #8c1d18;
+}
+
+.botaoPerigo:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}

@@ -1,0 +1,363 @@
+.vitrine {
+  padding-block: clamp(2.5rem, 6vw, 4.5rem) clamp(3rem, 8vw, 6rem);
+  border-top: 2px solid var(--tinta);
+}
+
+.titulo {
+  font-size: var(--t3);
+  font-weight: 800;
+  font-stretch: 75%;
+  color: var(--tinta);
+  line-height: 1.1;
+}
+
+/* ---------- Filtros (fixos sob o topo enquanto rola o catalogo) ---------- */
+.controles {
+  position: sticky;
+  top: 3.75rem;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  margin-top: 1.25rem;
+  padding-block: 0.85rem;
+  background: var(--papel);
+  border-bottom: 1px solid var(--linha);
+}
+
+.grupo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.grupoRotulo {
+  margin-right: 0.35rem;
+  font-size: var(--t-1);
+  color: var(--grafite-suave);
+}
+
+.filtro {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.4rem 0.75rem;
+  background: transparent;
+  border: 1.5px solid var(--linha);
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.filtro:hover {
+  border-color: var(--tinta);
+}
+
+.filtro[aria-pressed="true"] {
+  background: var(--tinta);
+  border-color: var(--tinta);
+  color: var(--papel-claro);
+}
+
+.filtroPlano[aria-pressed="true"] {
+  background: var(--caixa);
+  border-color: var(--caixa);
+}
+
+.qtd {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.aviso {
+  min-height: 1.5rem;
+  margin-top: 0.75rem;
+  font-size: 0.95rem;
+  color: var(--caixa);
+  font-weight: 600;
+}
+
+/* ---------- Corredor (uma prateleira por categoria) ---------- */
+.corredor {
+  margin-top: clamp(2rem, 5vw, 3.5rem);
+  scroll-margin-top: 9rem;
+}
+
+.corredorTopo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.corredorNome {
+  font-size: var(--t2);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 1.1;
+  color: var(--tinta);
+}
+
+.corredorDescricao {
+  color: var(--grafite-suave);
+}
+
+/* Colunas fixas por faixa de tela: 1 (celular), 2 (tablet), 4 (desktop).
+   Assim a ponta de gondola sabe quantas colunas precisa ocupar. */
+.prateleira {
+  display: grid;
+  grid-template-columns: 1fr;
+  column-gap: 0;
+  row-gap: 2.75rem;
+}
+
+@media (min-width: 40rem) {
+  .prateleira {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .prateleira {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ---------- Ponta de gondola (preenche o fim da prateleira) ---------- */
+.ponta {
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0.25rem;
+  margin-left: 1rem;
+  padding: 1.35rem 1.5rem;
+  border: 1.5px dashed var(--linha);
+  color: var(--grafite-suave);
+}
+
+.pontaTexto {
+  max-width: 30ch;
+}
+
+.pontaTexto strong {
+  color: var(--tinta);
+}
+
+.ponta .acao {
+  margin-top: 0;
+  padding-top: 0.5rem;
+}
+
+@media (min-width: 40rem) and (max-width: 63.99rem) {
+  .ponta:not([data-s2="0"]) {
+    display: flex;
+    grid-column: span var(--s2);
+  }
+}
+
+@media (min-width: 64rem) {
+  .ponta:not([data-s4="0"]) {
+    display: flex;
+    grid-column: span var(--s4);
+  }
+}
+
+/* ---------- Produto ---------- */
+.item {
+  display: flex;
+  flex-direction: column;
+}
+
+.corpo {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 1.35rem 1.35rem 1.25rem;
+  background: var(--papel-claro);
+  border-left: 1px solid var(--linha);
+  transition: opacity 0.2s ease, filter 0.2s ease;
+}
+
+.item:first-child .corpo {
+  border-left-color: transparent;
+}
+
+.novo {
+  position: absolute;
+  top: 1.1rem;
+  right: 1.1rem;
+  padding: 0 0.45rem;
+  border: 1.5px solid var(--caixa);
+  border-radius: 999px;
+  font-size: var(--t-1);
+  font-weight: 700;
+  color: var(--caixa);
+}
+
+.nome {
+  max-width: 16ch;
+  font-size: var(--t1);
+  font-weight: 750;
+  font-stretch: 80%;
+  line-height: 1.15;
+  color: var(--tinta);
+  text-wrap: balance;
+}
+
+.resumo {
+  margin-top: 0.5rem;
+  color: var(--grafite);
+  line-height: 1.45;
+}
+
+.destaques {
+  margin-top: 0.85rem;
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.93rem;
+  color: var(--grafite-suave);
+}
+
+.destaques li {
+  display: flex;
+  gap: 0.55rem;
+}
+
+.destaques li::before {
+  content: "";
+  flex: none;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-top: 0.55em;
+  background: var(--etiqueta);
+  outline: 1px solid rgba(10, 31, 51, 0.35);
+}
+
+.acao {
+  margin-top: auto;
+  padding-top: 1.1rem;
+  font-weight: 650;
+  font-size: 0.95rem;
+  color: var(--tinta);
+  text-underline-offset: 0.25em;
+  text-decoration-thickness: 1.5px;
+}
+
+.acao:hover {
+  text-decoration-color: var(--etiqueta);
+  text-decoration-thickness: 3px;
+}
+
+/* ---------- Trilho e etiqueta de gondola ---------- */
+.trilho {
+  padding: 0.4rem 0.5rem 0.55rem;
+  background: var(--tinta);
+}
+
+.etiqueta {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 0.75rem;
+  min-height: 3.6rem;
+  padding: 0.4rem 0.6rem 0.35rem;
+  background: var(--etiqueta);
+  color: var(--tinta-escura);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.etiquetaPlano {
+  font-size: var(--t-1);
+  line-height: 1.2;
+  color: inherit;
+  text-decoration: none;
+}
+
+.etiquetaPlano:hover strong,
+.etiquetaPlano:focus-visible strong {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
+.etiquetaPlano strong {
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.etiquetaPreco {
+  display: grid;
+  justify-items: end;
+  line-height: 1;
+}
+
+.etiquetaValor {
+  font-size: var(--t2);
+  font-weight: 900;
+  font-stretch: 62%;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.etiquetaValor small {
+  font-size: 0.5em;
+  font-weight: 700;
+}
+
+.etiquetaIncluso {
+  align-self: center;
+  font-weight: 800;
+  font-stretch: 80%;
+  font-size: var(--t0);
+}
+
+.etiquetaIncluso::before {
+  content: "\2713\00a0";
+}
+
+/* Destaque de plano ativo */
+.incluso .etiqueta {
+  background: var(--caixa);
+  color: #fff;
+}
+
+.fora .corpo {
+  opacity: 0.42;
+  filter: grayscale(1);
+}
+
+.fora .etiqueta {
+  background: var(--linha);
+}
+
+@media (max-width: 40rem) {
+  .controles {
+    position: static;
+  }
+  .corpo {
+    border-left: 0;
+  }
+}
+
+/* "Sob consulta": a etiqueta de preco vira link para pedir orcamento. */
+a.etiquetaPreco {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.etiquetaPreco small {
+  font-size: var(--t-1, 0.75rem);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+a.etiquetaPreco:hover small,
+a.etiquetaPreco:focus-visible small {
+  text-decoration-thickness: 2px;
+}

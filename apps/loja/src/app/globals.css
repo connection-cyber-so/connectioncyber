@@ -1,0 +1,117 @@
+:root {
+  /* Cores do manual de identidade ConnectionCyber (_modelos/identidade-visual-connectioncyber.pdf).
+     As 4 do simbolo: laranja, vermelho, verde e verde-azulado. */
+  --marca-laranja: #f6851f;
+  --marca-vermelho: #e01f27;
+  --marca-verde: #4cb853;
+  --marca-turquesa: #28a992;
+
+  /* Papeis de cor usados pelas telas */
+  --tinta: #14395c; /* azul primario */
+  --tinta-escura: #0a1f33; /* azul-marinho */
+  --papel: #f1f5f9;
+  --papel-claro: #ffffff;
+  --etiqueta: var(--marca-laranja); /* destaque: so com texto marinho por cima */
+  --caixa: #1e7b3a; /* verde da marca escurecido: texto verde legivel no branco (5,3:1) */
+  --grafite: #12161c;
+  --grafite-suave: #4b5563;
+  --linha: #cbd5e1;
+
+  /* Faixa com as 4 cores do simbolo, na ordem do logo */
+  --faixa-marca: linear-gradient(
+    90deg,
+    var(--marca-laranja) 0 25%,
+    var(--marca-vermelho) 0 50%,
+    var(--marca-verde) 0 75%,
+    var(--marca-turquesa) 0
+  );
+
+  --fonte: var(--font-archivo), "Arial Narrow", Arial, sans-serif;
+  --fonte-cupom: var(--font-cupom), "Courier New", monospace;
+
+  /* Escala tipografica (razao 1.25 sobre 17px) */
+  --t-1: 0.8rem;
+  --t0: 1.0625rem;
+  --t1: 1.33rem;
+  --t2: 1.66rem;
+  --t3: 2.07rem;
+  --t4: clamp(2.6rem, 6.5vw, 5.2rem);
+
+  --margem: clamp(1.25rem, 4vw, 3.5rem);
+  --largura: 76rem;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--papel);
+  color: var(--grafite);
+  font-family: var(--fonte);
+  font-size: var(--t0);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: 3px;
+}
+
+.envelope {
+  width: min(100% - 2 * var(--margem), var(--largura));
+  margin-inline: auto;
+}
+
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
