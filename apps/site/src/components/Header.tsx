@@ -3,7 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/router';
 import { useLanguage } from '@/context/LanguageContext';
-import { mainNav, routes } from '@/config/routes';
+import { ehOutraZona, mainNav, routes } from '@/config/routes';
 import LanguageSwitcher from './LanguageSwitcher';
 import ThemeToggle from './ThemeToggle';
 
@@ -28,6 +28,13 @@ export default function Header() {
           {mainNav.map((item) => {
             const href = routes[item.key];
             const active = router.pathname === href;
+            if (ehOutraZona(href)) {
+              return (
+                <a key={item.key} href={href} style={styles.navLink}>
+                  {t(item.labelKey)}
+                </a>
+              );
+            }
             return (
               <Link
                 key={item.key}
