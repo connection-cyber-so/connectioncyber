@@ -3,7 +3,7 @@
 **Data:** 10/12/2026
 **Módulo:** M55 - Loja de assinaturas (antigo portal-vendas) dentro da plataforma
 **Ambiente:** staging (`ozvylnaipubrmaadikvk`, religado em 10/12/2026)
-**Status:** aprovado pelo Joaquim em 10/12/2026 (plano de 5 passos); G0 a G3 feitos, 0070 e 0071 no staging
+**Status:** aprovado pelo Joaquim em 10/12/2026 (plano de 5 passos); G0 a G4 feitos, 0070 e 0071 no staging
 
 ## 1. Contexto e objetivo
 
@@ -80,7 +80,7 @@ Lançamento adiado de 14/12 para cerca de 21/12/2026, já na versão integrada.
 | G1 | `apps/loja` + CI | feito (commit local `ec43354`) |
 | G2 | 0070 aplicada no staging (preflight, teste, verificação) | feito 10/12/2026: preflight OK, teste OK, pós-aplicação 7/7 |
 | G3 | Painel `apps/platform`: loja + contas a pagar/receber + contratos | feito 10/12/2026: 0071 no staging (preflight OK, verificação 7/7), 16 contratos carregados, telas `/contas`, `/contas/contratos` e `/loja-admin` testadas pelo Joaquim (gerar 16 títulos, baixa e estorno) |
-| G4 | `apps/site`: botão Loja + rewrite `/loja` | a fazer |
+| G4 | `apps/site`: botão Loja + rewrite `/loja` | feito 11/12/2026: teste 40/40, type-check e lint limpos, `/loja` aberta pelo Joaquim no local (site 3000 + loja 3031) |
 | G5 | Vercel, webhook MP, teste ponta a ponta, lançamento ~21/12 | a fazer |
 
 Produção (`qfggetvashdxyuvlhihq`) intocada. Nada em produção sem aprovação escrita.
@@ -99,3 +99,16 @@ Produção (`qfggetvashdxyuvlhihq`) intocada. Nada em produção sem aprovação
   abrem e fecham.
 - Dados reais dos clientes (CSV e seed) ficam fora do git, em `connectioncyber-docs`.
 - Depois do lançamento: campo "cliente desde" e histórico de receita de 3 anos.
+
+## 8. G4 - botão Loja e rewrite `/loja` no `apps/site`
+
+- `next.config.js`: `/loja` e `/loja/*` são repassados para `LOJA_URL` (a loja tem
+  `basePath /loja`). Sem `LOJA_URL`, nenhum rewrite (a rota dá 404, não quebra o site).
+- A CSP do site não vale para `/loja`: a loja manda os próprios cabeçalhos (a CSP do site
+  bloquearia o Mercado Pago). `/lojas`, `/lojinha` etc. continuam com a CSP do site.
+- Menu e rodapé: item "Loja" (pt-BR), "Store" (en-US), "Tienda" (es-419), com `<a>` comum
+  (`ehOutraZona`), porque o `<Link>` do Next tentaria abrir como página do próprio site.
+- No local, `LOJA_URL=http://localhost:3031` e os dois apps precisam estar rodando; com a
+  loja desligada, `/loja` responde 500 (visto em 11/12/2026, não é defeito do código).
+- Build local não rodou (o `next dev` estava usando a `.next`); o build fica para o CI
+  e o Preview da Vercel. No G5, configurar `LOJA_URL` na Vercel do site.

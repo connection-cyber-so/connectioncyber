@@ -12,6 +12,7 @@ export const routes = {
   membros: '/membros',
   login: '/login',
   contato: '/contato',
+  loja: '/loja',
   checkout: '/checkout',
   pagamentoSucesso: '/pagamento/sucesso',
   pagamentoErro: '/pagamento/erro',
@@ -28,8 +29,19 @@ export const mainNav: { key: RouteKey; labelKey: string }[] = [
   { key: 'produtos', labelKey: 'nav.products' },
   { key: 'clientes', labelKey: 'nav.clients' },
   { key: 'sistema', labelKey: 'nav.system' },
+  { key: 'loja', labelKey: 'nav.store' },
   { key: 'contato', labelKey: 'nav.contact' },
 ];
+
+/**
+ * Caminhos servidos por outro app (outra "zona" do mesmo dominio, via rewrite no
+ * next.config.js). Precisam de <a> comum: o <Link> tentaria abrir como pagina deste site.
+ */
+export const outrasZonas: readonly string[] = [routes.loja];
+
+export function ehOutraZona(href: string): boolean {
+  return outrasZonas.some((zona) => href === zona || href.startsWith(`${zona}/`));
+}
 
 /** Redes sociais exibidas nos botões flutuantes e no rodapé. */
 export const socialLinks = {
