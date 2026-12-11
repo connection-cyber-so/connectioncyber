@@ -3,7 +3,7 @@
 **Data:** 10/12/2026
 **Módulo:** M55 - Loja de assinaturas (antigo portal-vendas) dentro da plataforma
 **Ambiente:** staging (`ozvylnaipubrmaadikvk`, religado em 10/12/2026)
-**Status:** aprovado pelo Joaquim em 10/12/2026 (plano de 5 passos); G0 a G2 feitos, 0070 no staging
+**Status:** aprovado pelo Joaquim em 10/12/2026 (plano de 5 passos); G0 a G3 feitos, 0070 e 0071 no staging
 
 ## 1. Contexto e objetivo
 
@@ -77,10 +77,25 @@ Lançamento adiado de 14/12 para cerca de 21/12/2026, já na versão integrada.
 | Gate | Escopo | Estado |
 |---|---|---|
 | G0 | Este parecer | feito |
-| G1 | `apps/loja` + CI | feito local, sem commit |
+| G1 | `apps/loja` + CI | feito (commit local `ec43354`) |
 | G2 | 0070 aplicada no staging (preflight, teste, verificação) | feito 10/12/2026: preflight OK, teste OK, pós-aplicação 7/7 |
-| G3 | Painel `apps/platform`: loja + contas a pagar/receber + 10 contratos | a fazer |
+| G3 | Painel `apps/platform`: loja + contas a pagar/receber + contratos | feito 10/12/2026: 0071 no staging (preflight OK, verificação 7/7), 16 contratos carregados, telas `/contas`, `/contas/contratos` e `/loja-admin` testadas pelo Joaquim (gerar 16 títulos, baixa e estorno) |
 | G4 | `apps/site`: botão Loja + rewrite `/loja` | a fazer |
 | G5 | Vercel, webhook MP, teste ponta a ponta, lançamento ~21/12 | a fazer |
 
 Produção (`qfggetvashdxyuvlhihq`) intocada. Nada em produção sem aprovação escrita.
+
+## 7. G3 - financeiro da Connection Cyber (0071)
+
+- Tabelas `cc_fin_contratos`, `cc_fin_contrato_valores` (reajuste por mês de vigência),
+  `cc_fin_titulos` e `cc_fin_eventos` (trilha). Só o papel `admin` lê e grava; baixa,
+  estorno, cancelamento e geração só pelas funções `cc_fin_*` (security definer,
+  `search_path` vazio). UPDATE direto em título é negado.
+- Vencimento: dia do contrato, limitado ao fim do mês, empurrado para o próximo dia útil
+  (fim de semana, feriados nacionais fixos, Carnaval, Sexta-feira Santa, Corpus Christi).
+- Leitura da loja para o painel: `loja_painel_assinaturas()` e `loja_painel_pagamentos()`.
+- Rotas novas no painel (o `/financeiro` é o demo do ERP e os testes m18 proíbem Supabase
+  nele): `/contas`, `/contas/contratos`, `/loja-admin`. Menu lateral virou módulos que
+  abrem e fecham.
+- Dados reais dos clientes (CSV e seed) ficam fora do git, em `connectioncyber-docs`.
+- Depois do lançamento: campo "cliente desde" e histórico de receita de 3 anos.

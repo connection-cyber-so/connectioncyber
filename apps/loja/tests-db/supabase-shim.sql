@@ -52,3 +52,13 @@ create policy users_select_self on public.users for select to authenticated usin
 revoke all on table public.users, public.roles, public.user_roles from anon, authenticated;
 grant select on table public.users to authenticated;
 grant update (nome) on table public.users to authenticated;
+
+-- Minimo de public.tenants (0002 + cnpj da 0005) para a 0071 (contratos ligados a empresas).
+create table public.tenants (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null,
+  slug text unique not null,
+  cnpj text unique,
+  ativo boolean not null default true,
+  created_at timestamptz not null default now()
+);
