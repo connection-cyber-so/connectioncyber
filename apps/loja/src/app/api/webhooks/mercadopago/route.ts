@@ -10,7 +10,11 @@ import {
   mercadoPagoConfigurado,
 } from "@/lib/mercadopago/cliente";
 import { assinaturaWebhookValida } from "@/lib/mercadopago/assinatura-webhook";
-import { assinaturaDoPagamento, contaDoPagamentoSemAssinatura } from "@/lib/assinatura/regras";
+import {
+  assinaturaDoPagamento,
+  contaDoPagamentoSemAssinatura,
+  falha404Definitiva,
+} from "@/lib/assinatura/regras";
 import { MARCA } from "@/lib/marca";
 import { EMPRESA } from "@/lib/empresa";
 import { urlDoSite } from "@/lib/url";
@@ -78,7 +82,9 @@ export async function POST(request: NextRequest) {
     else await processarPagamento(dataId);
   } catch (e) {
     // Recurso inexistente (ex.: "Simular notificacao" do painel): reenviar nao adianta.
-    const inexistente = e instanceof ErroMercadoPago && e.status === 404;
+    // Excecao: a cobranca da assinatura ainda nao existe na API no 1o aviso (falha404Definitiva).
+    const inexistente =
+      e instanceof ErroMercadoPago && e.status === 404 && falha404Definitiva(tipo);
     const detalhe = e instanceof ErroMercadoPago ? descreverFalha(e) : (e as Error).message;
     await admin
       .from("loja_webhook_events")

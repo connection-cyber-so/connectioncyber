@@ -6,6 +6,7 @@ import {
   checkoutAindaAberto,
   contaDoPagamentoSemAssinatura,
   csvNotaFiscal,
+  falha404Definitiva,
   fimDoDia,
   limitesDoMes,
   mesAtual,
@@ -126,4 +127,10 @@ test("D18: escolhe a assinatura mais recente, de mesmo valor, criada antes do pa
   ];
   assert.equal(assinaturaDoPagamento(subs, 12000, "2026-12-06T14:14:01.000-04:00"), "certa");
   assert.equal(assinaturaDoPagamento(subs, 9900, "2026-12-06T14:14:01.000-04:00"), null);
+});
+
+test("falha404Definitiva: 404 da cobranca da assinatura e temporario (teste G5)", () => {
+  assert.equal(falha404Definitiva("subscription_authorized_payment"), false);
+  assert.equal(falha404Definitiva("subscription_preapproval"), true);
+  assert.equal(falha404Definitiva("payment"), true);
 });
