@@ -81,7 +81,8 @@ Lançamento adiado de 14/12 para cerca de 21/12/2026, já na versão integrada.
 | G2 | 0070 aplicada no staging (preflight, teste, verificação) | feito 10/12/2026: preflight OK, teste OK, pós-aplicação 7/7 |
 | G3 | Painel `apps/platform`: loja + contas a pagar/receber + contratos | feito 10/12/2026: 0071 no staging (preflight OK, verificação 7/7), 16 contratos carregados, telas `/contas`, `/contas/contratos` e `/loja-admin` testadas pelo Joaquim (gerar 16 títulos, baixa e estorno) |
 | G4 | `apps/site`: botão Loja + rewrite `/loja` | feito 11/12/2026: teste 40/40, type-check e lint limpos, `/loja` aberta pelo Joaquim no local (site 3000 + loja 3031) |
-| G5 | Vercel, webhook MP, teste ponta a ponta, lançamento ~21/12 | a fazer |
+| G5 | Vercel, webhook MP, teste ponta a ponta | feito 11/12/2026 no Preview: cartão, webhook, pagamento, aviso de venda, acesso e cancelamento (seção 9); correção do 404 no commit `8ba6e17` |
+| G6 | Lançamento em produção (~21/12) | a fazer: precisa de aprovação escrita (lista na seção 9) |
 
 Produção (`qfggetvashdxyuvlhihq`) intocada. Nada em produção sem aprovação escrita.
 
@@ -112,3 +113,34 @@ Produção (`qfggetvashdxyuvlhihq`) intocada. Nada em produção sem aprovação
   loja desligada, `/loja` responde 500 (visto em 11/12/2026, não é defeito do código).
 - Build local não rodou (o `next dev` estava usando a `.next`); o build fica para o CI
   e o Preview da Vercel. No G5, configurar `LOJA_URL` na Vercel do site.
+
+## 9. G5 - loja no Preview da Vercel e compra de teste (11/12/2026)
+
+- Vercel: o projeto `portal-vendas` (time `connectioncyberso`) passou a ler o repo
+  `connectioncyber`, pasta `apps/loja`, Node 22. Preview do ramo `feat/m55-loja`:
+  `portal-vendas-git-feat-m55-loja-connectioncyberso.vercel.app/loja`. Variáveis só no
+  Preview desse ramo (Supabase staging `ozvylnaipubrmaadikvk`, Mercado Pago de teste,
+  Resend). Produção do projeto intocada (ainda aponta para o Supabase antigo pausado).
+- Proteção do Preview ligada; acesso de teste pelo segredo "Protection Bypass for
+  Automation" (fora do git). O webhook do Mercado Pago (aplicação de teste
+  `TestApp-719815e9`) foi trocado para a URL do Preview com esse segredo. Volta: a URL
+  antiga `https://portal-vendas-ruby.vercel.app/api/webhooks/mercadopago`.
+- Compra de teste (comprador de teste, plano Essencial mensal, R$ 120, cartão):
+  1. assinatura `authorized` pelo webhook;
+  2. pagamento aprovado gravado, `paid_until` 12/01/2027;
+  3. aviso de venda recebido em `contatos@connectioncyber.com.br` às 21:15;
+  4. acesso liberado pelo admin em `/loja/admin` (5 produtos, auditoria `acesso.concedido`);
+  5. cancelamento pelo cliente em Minhas compras: `cancelled` no Mercado Pago e no banco,
+     acesso mantido até 12/01/2027, webhook do cancelamento processado sem erro.
+- Defeito achado e corrigido (`8ba6e17`): o aviso `subscription_authorized_payment` chegou
+  antes de a cobrança existir na API do Mercado Pago (404 no mesmo segundo). O webhook
+  tratava 404 como definitivo e o pagamento aprovado se perdia. Agora, nesse tipo, 404
+  devolve 500 e o Mercado Pago reenvia. O mesmo código existia no `portal-vendas`.
+  O aviso perdido foi reenviado assinado e processado. Teste 28/28, type-check e lint limpos.
+- Não feito no G5: `LOJA_URL` no Preview do site (a proteção do Preview bloqueia o
+  repasse site → loja; fica para a produção) e Pix (opcional).
+- Lista para o G6 (produção, aprovação escrita): Supabase de produção nas variáveis de
+  Production do `portal-vendas`; credenciais reais do Mercado Pago (aplicação "CCyber") e
+  webhook de produção; `CRON_SECRET`; `LOJA_URL` no site; URLs de retorno do Supabase Auth;
+  plano Pro da Vercel (o Hobby não permite uso comercial); merge de `feat/m55-loja`.
+

@@ -2386,7 +2386,7 @@ Próxima ação: decidir como ligar as telas demo às RPCs (opção A: ajustar t
 <!-- M55-LOJA-START -->
 ## M55 — Loja ConnectionCyber em /loja (10/12/2026)
 
-Estado: **G0 a G4 feitos. 0070 e 0071 aplicadas no staging `ozvylnaipubrmaadikvk` em 10/12/2026 (preflight OK, verificação 7/7 nas duas); G4 (botão Loja e rewrite `/loja` no `apps/site`) em 11/12/2026; production intocada; ramo `feat/m55-loja` no GitHub, sem merge em `staging`**.
+Estado: **G0 a G5 feitos (G5: compra de teste ponta a ponta no Preview da Vercel em 11/12/2026). 0070 e 0071 aplicadas no staging `ozvylnaipubrmaadikvk` em 10/12/2026 (preflight OK, verificação 7/7 nas duas); G4 (botão Loja e rewrite `/loja` no `apps/site`) em 11/12/2026; production intocada; ramo `feat/m55-loja` no GitHub, sem merge em `staging`**.
 
 Escopo: a loja do antigo `portal-vendas` vira `apps/loja` (Next 16, porta 3031, `basePath /loja`). Tabelas `loja_*` na migration 0070 (assinaturas, pagamentos, direitos, webhooks, auditoria), dono em `public.users`, admin pelo papel `admin` em `user_roles`. Parecer: `PARECER-TECNICO-M55-LOJA-CONNECTIONCYBER.md`.
 
@@ -2394,5 +2394,5 @@ Evidência: `apps/loja` com test 27/27 + 18/18 (banco), type-check, lint e build
 
 Riscos: webhook único por aplicação no Mercado Pago (decidir roteamento antes do G5); rewrite `/loja` no `apps/site`; clientes do Supabase antigo não migram sozinhos.
 
-Próxima ação: G5 — Vercel (projeto da loja e `LOJA_URL` no site), webhook do Mercado Pago, compra de teste ponta a ponta, lançamento ~21/12. G4 entregou o item Loja/Store/Tienda no menu e no rodapé e o rewrite `/loja` → `LOJA_URL` (CSP do site fora de `/loja`); `apps/site` test 40/40, type-check e lint limpos; `/loja` validada pelo Joaquim no local. No local, site (3000) e loja (3031) precisam estar rodando juntos.
+Próxima ação: G6 — lançamento em produção (~21/12), só com aprovação escrita: Supabase de produção e Mercado Pago real no projeto Vercel `portal-vendas`, `CRON_SECRET`, `LOJA_URL` no site, URLs do Supabase Auth, plano Pro da Vercel, merge de `feat/m55-loja`. G5 (11/12/2026): projeto Vercel `portal-vendas` lendo `apps/loja` do repo `connectioncyber`; Preview do ramo `feat/m55-loja` com webhook de teste do Mercado Pago; compra de cartão R$ 120 → assinatura autorizada, pagamento gravado, aviso de venda recebido, acesso liberado no admin, cancelamento pelo cliente com acesso até 12/01/2027. Correção `8ba6e17`: 404 no 1º aviso da cobrança da assinatura agora é reenviado pelo Mercado Pago (antes o pagamento se perdia). Webhook do Mercado Pago de teste aponta para o Preview; volta para `portal-vendas-ruby.vercel.app` se precisar.
 <!-- M55-LOJA-END -->
