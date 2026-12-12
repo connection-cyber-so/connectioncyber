@@ -145,3 +145,59 @@ Produção (`qfggetvashdxyuvlhihq`) intocada. Nada em produção sem aprovação
   webhook de produção; `CRON_SECRET`; `LOJA_URL` no site; URLs de retorno do Supabase Auth;
   plano Pro da Vercel (o Hobby não permite uso comercial); merge de `feat/m55-loja`.
 
+
+## 10. G6 - lançamento só da loja em produção (plano, 11/12/2026)
+
+Decisão do Joaquim (11/12/2026): lançar **só a loja**. A produção (`main`) está em
+`130fc38` (28/09/2026, migrations até 0049). Os 40 commits do staging (0050 a 0069: PDV,
+CD, NF-e etc.) **não** entram agora.
+
+- **Ramo `release/m55-loja`**, saindo de `origin/main`, com cherry-pick de:
+  - `ec43354`: loja + 0070.
+  - `bcda0b7`: botão Loja e rewrite no site.
+  - `8ba6e17`: correção do webhook.
+- **Fica fora** `0f4d9de` (G3, financeiro e 0071), porque o painel `apps/platform` não tem projeto na Vercel.
+- **STATUS-MESTRE** fica como está no `main` e volta inteiro na promoção do staging.
+- **Validação local:**
+  - loja: test 28/28 + 18/18 (banco), type-check, lint e build.
+  - site: test 23/23, type-check, lint e build.
+  - O código da loja é idêntico ao testado no G5.
+- **Banco de produção:** só a 0070 (5 tabelas `loja_*` e funções). Ela usa `public.users`,
+  `roles` e `user_roles`, que já existem antes da 0049.
+- **Proteção da Vercel** (`all_except_custom_domains`): o endereço `.vercel.app` da loja é
+  protegido, então o rewrite do site e o webhook só passam por domínio próprio.
+  - A loja ganha `loja.connectioncyber.com.br` (CNAME no DNS externo).
+  - O site usa `LOJA_URL=https://loja.connectioncyber.com.br`.
+  - Cliente e Mercado Pago usam `https://www.connectioncyber.com.br/loja`.
+- **Mercado Pago:** o site de produção tem rotas de pagamento antigas, mas nenhuma chave do
+  Mercado Pago configurada. Por isso a aplicação real "CCyber" fica só para a loja.
+
+### Passos (quem faz)
+
+| # | Passo | Quem |
+|---|---|---|
+| 1 | Push de `release/m55-loja` e PR para `main`; CI verde | Claude, com OK escrito |
+| 2 | Backup do banco de produção (painel do Supabase) | Joaquim |
+| 3 | No SQL Editor de produção: preflight 0070, 0070, teste e `m55_0070_post_apply.sql` | Joaquim (arquivos prontos no repo) |
+| 4 | Supabase Auth de produção: URL de retorno `https://www.connectioncyber.com.br/loja/**` | Joaquim |
+| 5 | Vercel `portal-vendas`, Production: Supabase de produção, Mercado Pago real (CCyber), novo `CRON_SECRET`, `NEXT_PUBLIC_APP_URL=https://www.connectioncyber.com.br`, remover `MERCADOPAGO_PAYER_EMAIL_TESTE` | Joaquim (segredos) |
+| 6 | Domínio `loja.connectioncyber.com.br` no `portal-vendas` + CNAME no DNS; `LOJA_URL` no site (Production) | Claude (Vercel, com OK) + Joaquim (DNS) |
+| 7 | Plano Pro da Vercel (Hobby proíbe uso comercial) | Joaquim (compra) |
+| 8 | Merge do PR no `main` (deploy da loja e do site) | Joaquim |
+| 9 | Webhook de produção na aplicação CCyber: `https://www.connectioncyber.com.br/loja/api/webhooks/mercadopago` | Joaquim |
+| 10 | Teste em produção: cadastro, compra real de menor valor, aviso, acesso, cancelamento e estorno | Joaquim + Claude |
+
+### Critérios de aceite
+
+- `/loja` abre em `www.connectioncyber.com.br`, e o cadastro com confirmação de e-mail funciona.
+- A compra real é aprovada e gravada em `loja_payments`, o aviso de venda chega, o acesso é
+  liberado no `/loja/admin`, e o cancelamento e o estorno são feitos.
+- Site, platform e portal de produção sem mudança fora do botão Loja.
+
+### Volta (rollback)
+
+- **Código:** reverter o merge no `main` (a Vercel volta ao deploy anterior com Instant Rollback).
+- **Banco:**
+  - Sem cliente real na loja: `supabase/rollback/0070_m55_loja_assinaturas.rollback.sql`.
+  - Com cliente real: correção para a frente.
+- **Webhook:** apagar a URL na aplicação CCyber.
