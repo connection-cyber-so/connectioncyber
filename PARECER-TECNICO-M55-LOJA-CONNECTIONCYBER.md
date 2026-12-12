@@ -125,6 +125,7 @@ Produção (`qfggetvashdxyuvlhihq`) intocada. Nada em produção sem aprovação
   Automation" (fora do git). O webhook do Mercado Pago (aplicação de teste
   `TestApp-719815e9`) foi trocado para a URL do Preview com esse segredo. Volta: a URL
   antiga `https://portal-vendas-ruby.vercel.app/api/webhooks/mercadopago`.
+  Decisão do Joaquim (11/12/2026): o webhook fica no Preview até o G6.
 - Compra de teste (comprador de teste, plano Essencial mensal, R$ 120, cartão):
   1. assinatura `authorized` pelo webhook;
   2. pagamento aprovado gravado, `paid_until` 12/01/2027;
