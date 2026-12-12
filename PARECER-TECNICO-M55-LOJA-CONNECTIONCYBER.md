@@ -226,3 +226,10 @@ CD, NF-e etc.) **não** entram agora.
     - 12 contas, nenhuma sem `public.users`.
   - A tabela de controle das migrations tinha 49 registros (última 0049) antes de registrar a 0070.
 - **Incidente sem impacto:** a 1ª tentativa de backup usou a URI do staging com a senha dentro. Ação: trocar a senha do banco de staging.
+- **Passo 3b:** 0070 registrada em `supabase_migrations.schema_migrations` da produção (Joaquim).
+- **Passo 4** (Joaquim):
+  - Redirect URLs `https://www.connectioncyber.com.br/loja/**` e `https://connectioncyber.com.br/loja/**` adicionadas, Site URL sem mudança.
+  - SMTP próprio estava **desligado** na produção. Sem ele, o cliente não receberia a confirmação.
+  - O SMTP foi ligado com o Resend (`smtp.resend.com:465`, remetente `nao-responda@connectioncyber.com.br`, chave nova só para envio).
+- **Pausa em 12/12/2026:** próximo é o passo 5 (variáveis de Production do `portal-vendas`).
+  - Roteiro de retomada: `connectioncyber-docs\RETOMADA-M55-G6-2026-12-12.md`.

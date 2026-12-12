@@ -706,15 +706,15 @@ Próxima ação: decidir como ligar as telas demo às RPCs (opção A: ajustar t
 <!-- M55-LOJA-START -->
 <section id="m55-loja"><pre style="white-space:pre-wrap">## M55 — Loja ConnectionCyber em /loja (10/12/2026)
 
-Estado: G0 a G5 feitos (G5: compra de teste ponta a ponta no Preview da Vercel em 11/12/2026). 0070 e 0071 aplicadas no staging ozvylnaipubrmaadikvk em 10/12/2026 (preflight OK, verificação 7/7 nas duas); G4 (botão Loja e rewrite /loja no apps/site) em 11/12/2026; production intocada; ramo feat/m55-loja no GitHub, sem merge em staging.
+Estado: G0 a G5 feitos; G6 (lançamento só da loja em produção) em andamento: passos 1 a 4 de 10 feitos em 12/12/2026. Ramo release/m55-loja (saída do main) com PR #2 em rascunho e CI verde; 0070 aplicada no banco de produção; Auth de produção com URLs da loja e SMTP próprio (Resend). Sem merge no main; feat/m55-loja ainda sem merge em staging.
 
-Escopo: a loja do antigo portal-vendas vira apps/loja (Next 16, porta 3031, basePath /loja). Tabelas loja_* na migration 0070 (assinaturas, pagamentos, direitos, webhooks, auditoria), dono em public.users, admin pelo papel admin em user_roles. Parecer: PARECER-TECNICO-M55-LOJA-CONNECTIONCYBER.md.
+Escopo: a loja do antigo portal-vendas vira apps/loja (Next 16, porta 3031, basePath /loja). Tabelas loja_* na migration 0070, dono em public.users, admin pelo papel admin em user_roles. Parecer: PARECER-TECNICO-M55-LOJA-CONNECTIONCYBER.md (seção 10 = plano e evidências do G6).
 
-Evidência: apps/loja com test 27/27 + 18/18 (banco), type-check, lint e build limpos; audit sem vulnerabilidade; teste HTTP local sob /loja OK. SQL 0070: preflight, migration, teste e rollback em PGlite sem resíduo. CI: job loja em quality.yml.
+Evidência G6 (12/12/2026): PR #2 com só a loja (0070), botão Loja, correção do webhook e correções de segurança das dependências (next 15.5.29 tira falha crítica do site em produção; zod 4.6.7; ws 8.23.2 em 604f7ba, feito no staging primeiro); CI 10/10 verde. Backup manual pg_dump do banco de produção em H:\backup\connectioncyber\20261212-banco-producao\ (1,5 MB, 261 tabelas, íntegro). 0070 em produção: preflight sem exceção, migration OK, verificação 7/7, registrada no controle de migrations. Checagem só leitura: supabase/diagnostics/m55_g6_producao_checagem_pre_0070.sql.
 
-Riscos: webhook único por aplicação no Mercado Pago (decidir roteamento antes do G5); rewrite /loja no apps/site; clientes do Supabase antigo não migram sozinhos.
+Riscos: banco de produção no plano Free (sem backup automático); Vercel no plano Hobby (proíbe uso comercial: Pro antes do merge); endereço .vercel.app protegido (loja precisa de loja.connectioncyber.com.br); sem LOJA_URL o botão Loja dá 404, então a LOJA_URL vem antes do merge; senha do banco de staging exposta numa conversa (trocar).
 
-Próxima ação: G6 — lançamento em produção (~21/12), só com aprovação escrita: Supabase de produção e Mercado Pago real no projeto Vercel portal-vendas, CRON_SECRET, LOJA_URL no site, URLs do Supabase Auth, plano Pro da Vercel, merge de feat/m55-loja. G5 (11/12/2026): projeto Vercel portal-vendas lendo apps/loja do repo connectioncyber; Preview do ramo feat/m55-loja com webhook de teste do Mercado Pago; compra de cartão R$ 120 → assinatura autorizada, pagamento gravado, aviso de venda recebido, acesso liberado no admin, cancelamento pelo cliente com acesso até 12/01/2027. Correção 8ba6e17: 404 no 1º aviso da cobrança da assinatura agora é reenviado pelo Mercado Pago (antes o pagamento se perdia). Webhook do Mercado Pago de teste aponta para o Preview; volta para portal-vendas-ruby.vercel.app se precisar.
+Próxima ação: G6 passo 5 — variáveis de Production do portal-vendas (Supabase de produção separado do Preview, Mercado Pago CCyber, webhook de produção, NEXT_PUBLIC_APP_URL). Roteiro de retomada: connectioncyber-docs\RETOMADA-M55-G6-2026-12-12.md. G5 (11/12/2026): compra de teste ponta a ponta no Preview, correção 8ba6e17 (404 no 1º aviso da cobrança reenviado).
 </pre></section>
 <!-- M55-LOJA-END -->
 </body>
