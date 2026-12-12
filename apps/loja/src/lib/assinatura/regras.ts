@@ -213,3 +213,15 @@ export function assinaturaDoPagamento(
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   return candidatas[0]?.preapproval_id ?? null;
 }
+
+/**
+ * Webhook: um 404 do Mercado Pago so e definitivo (marcar processado, sem reenvio) quando o
+ * recurso nunca vai existir, como no "Simular notificacao" do painel. A cobranca da
+ * assinatura (`subscription_authorized_payment`) chega antes de existir na API: no teste
+ * G5 (11/12/2026) a consulta deu 404 no mesmo segundo do aviso e o pagamento aprovado se
+ * perdeu, porque o aprovado so chega por esse aviso. Nesse tipo, 404 e temporario: 500 e o
+ * Mercado Pago reenvia.
+ */
+export function falha404Definitiva(tipo: string): boolean {
+  return tipo !== "subscription_authorized_payment";
+}
