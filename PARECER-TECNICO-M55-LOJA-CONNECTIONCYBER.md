@@ -201,3 +201,28 @@ CD, NF-e etc.) **não** entram agora.
   - Sem cliente real na loja: `supabase/rollback/0070_m55_loja_assinaturas.rollback.sql`.
   - Com cliente real: correção para a frente.
 - **Webhook:** apagar a URL na aplicação CCyber.
+
+### Evidências do G6 (12/12/2026)
+
+- **Passo 1:**
+  - PR #2 `release/m55-loja` → `main` aberto como rascunho.
+  - O 1º CI falhou no `security-static` (npm audit): o site de produção roda next 15.5.25, com falha crítica.
+  - Entraram no release:
+    - `afee259`: next 15.5.29 e sharp 0.35.6.
+    - `103b05e`: zod 4.6.7.
+    - `604f7ba`: ws 8.23.2 e protobufjs 7.6.6. Foi feito no staging primeiro.
+  - O 2º CI ficou verde nos 10 jobs.
+- **Passo 2:**
+  - O banco de produção está no plano Free, sem backup automático.
+  - Backup manual com `pg_dump` 17.11 (public, auth, storage) em `H:\backup\connectioncyber\20261212-banco-producao\producao-antes-0070.sql`.
+  - Integridade: 1,5 MB, "dump complete", 261 tabelas, Postgres 17.6.
+  - Marcadores: 0045 e 0049 presentes, 0050 e `loja_*` ausentes.
+- **Passo 3:**
+  - No SQL Editor de produção (Joaquim): preflight 0070 sem exceção e 0070 aplicada.
+  - `m55_0070_post_apply.sql`: 7/7 OK.
+  - Checagem `m55_g6_producao_checagem_pre_0070.sql`, após a 0070:
+    - 0044 a 0049 presentes, 0050 ausente.
+    - Papel admin com 1 conta.
+    - 12 contas, nenhuma sem `public.users`.
+  - A tabela de controle das migrations tinha 49 registros (última 0049) antes de registrar a 0070.
+- **Incidente sem impacto:** a 1ª tentativa de backup usou a URI do staging com a senha dentro. Ação: trocar a senha do banco de staging.
