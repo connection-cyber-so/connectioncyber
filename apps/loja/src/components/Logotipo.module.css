@@ -1,0 +1,39 @@
+.placa {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.75rem 0.3rem 0.55rem;
+  background: var(--papel-claro);
+  border-radius: 6px;
+  line-height: 1;
+}
+
+.simbolo {
+  width: auto;
+  height: 1.55rem;
+}
+
+.nome {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--tinta-escura);
+}
+
+@media (max-width: 30rem) {
+  .placa {
+    gap: 0.35rem;
+    padding-inline: 0.45rem 0.6rem;
+  }
+  .simbolo {
+    height: 1.35rem;
+  }
+  .nome {
+    font-size: 1rem;
+  }
+}
+
+/* Vermelho sobre branco: 4,8:1 */
+.cyber {
+  color: var(--marca-vermelho);
+}

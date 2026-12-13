@@ -1,0 +1,223 @@
+/* ---------- Topo ---------- */
+.topo {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--tinta);
+  color: var(--papel-claro);
+}
+
+/* faixa com as 4 cores do simbolo: separa o topo da secao de planos, que tem o mesmo azul */
+.topo::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -3px;
+  height: 3px;
+  background: var(--faixa-marca);
+}
+
+/* contorno de foco visivel no fundo azul */
+.topo :focus-visible,
+.rodape :focus-visible {
+  outline-color: var(--etiqueta);
+}
+
+.topoInterno {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  min-height: 3.75rem;
+}
+
+.marca {
+  display: inline-flex;
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+.menu {
+  display: flex;
+  gap: 1.5rem;
+}
+
+.menu a {
+  text-decoration: none;
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.menu a:hover {
+  opacity: 1;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.topoEntrar {
+  margin-left: auto;
+  font-weight: 600;
+  text-decoration: none;
+  opacity: 0.9;
+}
+
+.topoEntrar:hover {
+  opacity: 1;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.topoAcao {
+  margin-left: -0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+  padding: 0.45rem 1rem;
+  border: 2px solid var(--etiqueta);
+  color: var(--etiqueta);
+}
+
+.topoAcao:hover {
+  background: var(--etiqueta);
+  color: var(--tinta-escura);
+}
+
+/* ---------- Hero ---------- */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+  padding-block: clamp(3rem, 8vw, 6.5rem) clamp(2.5rem, 6vw, 4.5rem);
+}
+
+.titulo {
+  font-size: var(--t4);
+  line-height: 0.98;
+  font-weight: 800;
+  font-stretch: 68%;
+  letter-spacing: -0.015em;
+  color: var(--tinta);
+  max-width: 15ch;
+  text-wrap: balance;
+}
+
+.apoio {
+  margin-top: 1.5rem;
+  max-width: 44ch;
+  font-size: var(--t1);
+  line-height: 1.45;
+  color: var(--grafite-suave);
+}
+
+.indice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 2.25rem;
+}
+
+.indice a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  padding: 0.45rem 0.8rem;
+  border: 1.5px solid var(--tinta);
+  color: var(--tinta);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.indice a:hover {
+  background: var(--tinta);
+  color: var(--papel-claro);
+}
+
+.indiceQtd {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+/* ---------- Rodape ---------- */
+.rodape {
+  background: var(--tinta-escura);
+  color: var(--papel);
+  border-top: 3px solid;
+  border-image: var(--faixa-marca) 1;
+  padding-block: 3rem 2rem;
+}
+
+.rodapeGrade {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+  gap: 2rem 3rem;
+}
+
+.marcaRodape {
+  display: inline-flex;
+}
+
+.rodapeFrase {
+  margin-top: 0.85rem;
+  max-width: 34ch;
+  opacity: 0.8;
+}
+
+.rodapeTitulo {
+  font-size: var(--t0);
+  font-weight: 700;
+  color: var(--etiqueta);
+}
+
+.rodapeLinks {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+}
+
+.rodapeLinks a {
+  text-decoration: none;
+  opacity: 0.85;
+}
+
+.rodapeLinks a:hover {
+  opacity: 1;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.rodapeBase {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgba(241, 245, 249, 0.2);
+  font-size: var(--t-1);
+  opacity: 0.7;
+}
+
+@media (max-width: 52rem) {
+  .hero {
+    grid-template-columns: 1fr;
+  }
+  .menu {
+    display: none;
+  }
+  .rodapeGrade {
+    grid-template-columns: 1fr 1fr;
+  }
+  .rodapeMarca {
+    grid-column: 1 / -1;
+  }
+}
+
+/* celular estreito: logo, Entrar e Assinar cabem na mesma linha */
+@media (max-width: 30rem) {
+  .topoInterno {
+    gap: 0.9rem;
+  }
+  .topoAcao {
+    margin-left: 0;
+    padding-inline: 0.7rem;
+  }
+}

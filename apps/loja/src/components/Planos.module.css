@@ -1,0 +1,265 @@
+.planos {
+  padding-block: clamp(3rem, 8vw, 5.5rem) clamp(3.5rem, 9vw, 6.5rem);
+  background: var(--tinta);
+  color: var(--papel-claro);
+  scroll-margin-top: 3.75rem;
+}
+
+.topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem 3rem;
+}
+
+.titulo {
+  font-size: var(--t3);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 1.1;
+}
+
+.apoio {
+  margin-top: 0.6rem;
+  max-width: 48ch;
+  opacity: 0.85;
+}
+
+.ciclo {
+  display: inline-flex;
+  padding: 0.25rem;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+}
+
+.ciclo button {
+  padding: 0.45rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-weight: 600;
+}
+
+.ciclo button[aria-checked="true"] {
+  background: var(--etiqueta);
+  color: var(--tinta-escura);
+}
+
+/* contorno de foco visivel no fundo azul; dentro do cupom colorido, marinho */
+.planos :focus-visible {
+  outline-color: var(--etiqueta);
+}
+
+.cupom :focus-visible {
+  outline-color: var(--tinta-escura);
+}
+
+/* ---------- Impressora e cupons ---------- */
+.impressora {
+  position: relative;
+  z-index: 2;
+  height: 1.1rem;
+  margin-top: clamp(2rem, 5vw, 3rem);
+  background: var(--tinta-escura);
+  border-radius: 0.55rem;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* fenda da impressora com as 4 cores do simbolo */
+.impressora::after {
+  content: "";
+  position: absolute;
+  inset: auto 1.25rem 0.3rem;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--faixa-marca);
+}
+
+.cupons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(1rem, 3vw, 2.5rem);
+  margin: -0.55rem 0 0;
+  padding: 0 clamp(0rem, 2vw, 1.5rem);
+  list-style: none;
+}
+
+/* A vaga corta o cupom para ele "sair" de dentro da impressora. */
+.cupomVaga {
+  --papel-cupom: var(--marca-verde);
+  --atraso: 0s;
+  overflow: hidden;
+  padding-bottom: 0.75rem;
+  scroll-margin-top: 6rem;
+}
+
+/* Uma cor do simbolo por plano. Texto sempre marinho: 5,7:1 ou mais nas tres. */
+.cupomVaga[data-plano="negocio"] {
+  --papel-cupom: var(--marca-laranja);
+}
+
+.cupomVaga[data-plano="completo"] {
+  --papel-cupom: var(--marca-turquesa);
+}
+
+/* Ordem de saida: Essencial, Negocio, Completo */
+.cupomVaga:nth-child(2) {
+  --atraso: 1.8s;
+}
+
+.cupomVaga:nth-child(3) {
+  --atraso: 3.6s;
+}
+
+.cupom {
+  --dente: 14px;
+  --risco: rgba(10, 31, 51, 0.45);
+  display: flex;
+  flex-direction: column;
+  padding: 1.75rem 1.4rem 2.2rem;
+  background: var(--papel-cupom);
+  color: var(--tinta-escura);
+  font-family: var(--fonte-cupom);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% /
+    var(--dente) 100%;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% /
+    var(--dente) 100%;
+}
+
+/* O JavaScript marca a vaga com "espera" e depois "imprimir" quando ela aparece na tela.
+   Sem JavaScript, ou com animacoes reduzidas, o cupom fica parado e visivel. */
+@media (prefers-reduced-motion: no-preference) {
+  .cupomVaga[data-fase="espera"] .cupom {
+    transform: translateY(-100%);
+  }
+
+  .cupomVaga[data-fase="imprimir"] .cupom {
+    animation: imprimir 1.8s steps(36, end) var(--atraso) both;
+  }
+}
+
+@keyframes imprimir {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+/* Plano escolhido a partir de um card do catalogo (link #plano-x) */
+.cupomVaga:target .cupom {
+  box-shadow: inset 0 8px 0 var(--tinta-escura);
+}
+
+.cabecalho {
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  padding-bottom: 0.9rem;
+  border-bottom: 1.5px dashed var(--risco);
+}
+
+.nomePlano {
+  margin-top: 1rem;
+  font-family: var(--fonte);
+  font-size: var(--t3);
+  font-weight: 900;
+  font-stretch: 68%;
+  line-height: 1;
+}
+
+.paraQuem {
+  margin-top: 0.3rem;
+  font-weight: 600;
+}
+
+.linhas {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 1.25rem;
+  padding-block: 1rem;
+  border-block: 1.5px dashed var(--risco);
+}
+
+.linhas li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
+.pontilhado {
+  flex: 1;
+  min-width: 1rem;
+  border-bottom: 1.5px dotted var(--risco);
+}
+
+.ok {
+  font-weight: 600;
+}
+
+.total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 1rem;
+  font-weight: 600;
+}
+
+.valor {
+  font-family: var(--fonte);
+  font-size: var(--t3);
+  font-weight: 900;
+  font-stretch: 62%;
+  font-variant-numeric: tabular-nums;
+}
+
+.valor small {
+  font-size: 0.45em;
+  font-weight: 700;
+}
+
+.cobranca {
+  margin-top: 0.15rem;
+  text-align: right;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.assinar {
+  margin-top: 1.4rem;
+  padding: 0.8rem 1rem;
+  text-align: center;
+  font-family: var(--fonte);
+  font-weight: 750;
+  font-size: var(--t0);
+  text-decoration: none;
+  background: var(--tinta);
+  color: var(--papel-claro);
+}
+
+.assinar:hover {
+  background: var(--tinta-escura);
+  box-shadow: inset 0 -4px 0 var(--papel-cupom);
+}
+
+@media (max-width: 56rem) {
+  /* uma coluna: cada cupom imprime quando aparece, sem esperar o anterior */
+  .cupomVaga:nth-child(n) {
+    --atraso: 0s;
+  }
+  .cupons {
+    grid-template-columns: 1fr;
+    max-width: 26rem;
+    margin-inline: auto;
+  }
+  .impressora {
+    max-width: 28rem;
+    margin-inline: auto;
+  }
+}
