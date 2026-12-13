@@ -6,6 +6,13 @@ const nextConfig: NextConfig = {
   basePath: BASE,
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // O site (www) repassa /loja para loja.connectioncyber.com.br. Sem isto o Next
+    // recusa os Server Actions: origin (www) diferente de x-forwarded-host (loja).
+    serverActions: {
+      allowedOrigins: ["www.connectioncyber.com.br", "connectioncyber.com.br"],
+    },
+  },
 };
 
 export default nextConfig;
