@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useLanguage } from '@/context/LanguageContext';
-import { mainNav, routes, socialLinks } from '@/config/routes';
+import { ehOutraZona, mainNav, routes, socialLinks } from '@/config/routes';
 
 export default function Footer() {
   const { t } = useLanguage();
@@ -24,7 +24,11 @@ export default function Footer() {
           <ul style={styles.list}>
             {mainNav.map((item) => (
               <li key={item.key}>
-                <Link href={routes[item.key]}>{t(item.labelKey)}</Link>
+                {ehOutraZona(routes[item.key]) ? (
+                  <a href={routes[item.key]}>{t(item.labelKey)}</a>
+                ) : (
+                  <Link href={routes[item.key]}>{t(item.labelKey)}</Link>
+                )}
               </li>
             ))}
           </ul>

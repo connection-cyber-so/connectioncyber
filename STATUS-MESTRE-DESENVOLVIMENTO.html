@@ -703,5 +703,21 @@ Pendências: ligar as telas DemoPos e DemoCash às RPCs exige mudar testes demo-
 Próxima ação: decidir como ligar as telas demo às RPCs (opção A: ajustar testes demo-* para permitir o serviço; opção B: tela nova ligada às RPCs). Commit e push aguardam "commit local" e "push". Commit e push aguardam "commit local" e "push".
 </pre></section>
 <!-- PDV-ERP-END -->
+<!-- M55-LOJA-START -->
+<section id="m55-loja"><pre style="white-space:pre-wrap">## M55 — Loja ConnectionCyber em /loja (10/12/2026)
+
+Estado: G0 a G5 feitos; G6 (lançamento só da loja em produção): loja no ar desde 13/12/2026, aceite da 1ª venda real pendente. PR #2 (39a9d2a) e hotfix PR #3 (bf5a1bb) com merge no main; loja em https://www.connectioncyber.com.br/loja e https://loja.connectioncyber.com.br. feat/m55-loja ainda sem merge em staging.
+
+Escopo: a loja do antigo portal-vendas vira apps/loja (Next 16, porta 3031, basePath /loja). Tabelas loja_* na migration 0070, dono em public.users, admin pelo papel admin em user_roles. Parecer: PARECER-TECNICO-M55-LOJA-CONNECTIONCYBER.md (seção 10 = plano e evidências do G6).
+
+Evidência G6 (12/12/2026): PR #2 com só a loja (0070), botão Loja, correção do webhook e correções de segurança das dependências (next 15.5.29 tira falha crítica do site em produção; zod 4.6.7; ws 8.23.2 em 604f7ba, feito no staging primeiro); CI 10/10 verde. Backup manual pg_dump do banco de produção em H:\backup\connectioncyber\20261212-banco-producao\ (1,5 MB, 261 tabelas, íntegro). 0070 em produção: preflight sem exceção, migration OK, verificação 7/7, registrada no controle de migrations. Checagem só leitura: supabase/diagnostics/m55_g6_producao_checagem_pre_0070.sql.
+
+Evidência G6 (13 e 14/12/2026): variáveis de Production do portal-vendas trocadas (Supabase de produção, Mercado Pago CCyber, CRON_SECRET novo, NEXT_PUBLIC_APP_URL); domínio loja.connectioncyber.com.br verificado e LOJA_URL no site; 3 projetos da Vercel READY após o merge. Defeitos de produção corrigidos: "Invalid Server Actions request" no cadastro (allowedOrigins, e5608ac, PR #3); links do e-mail caindo em localhost:3000 (Redirect URLs com e sem www); "Não foi possível abrir o pagamento" (SUPABASE_SECRET_KEY de Production trocada). Cadastro, login e troca de senha validados; checkout do Mercado Pago abre com R$ 120; webhook de produção respondeu 200 nas simulações subscription_preapproval e payment (14/12).
+
+Riscos: banco de produção no plano Free (sem backup automático); Vercel no plano Hobby (proíbe uso comercial; Pro adiado com risco aceito em 12/12); compra real ainda não feita (decisão do Joaquim em 14/12: cartão sem limite), 1ª venda sob vigia; Site URL do Supabase de produção ainda http://localhost:3000; senha do banco de staging exposta numa conversa (trocar).
+
+Próxima ação: push do feat/m55-loja e merge em staging. Depois, acompanhar a 1ª venda real (logs do portal-vendas, loja_payments, aviso de venda, acesso no /loja/admin) e testar cancelamento e estorno dentro da garantia de 7 dias para fechar o G6. Detalhe: parecer, seção 10, "Evidências do G6 (13 e 14/12/2026)". G5 (11/12/2026): compra de teste ponta a ponta no Preview, correção 8ba6e17.
+</pre></section>
+<!-- M55-LOJA-END -->
 </body>
 </html>

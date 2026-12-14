@@ -13,6 +13,52 @@ O desenvolvedor lendo isso tem TDAH. Formate TODAS as respostas para que um cér
 4. **Estimativas Exatas:** Dê estimativas de tempo específicas (minutos), nunca "um pouco" ou "algumas horas".
 5. **Estado Visível:** Reafirme o progresso e externalize o estado a cada interação.
 
+## Ficha do projeto
+
+Atualizada em 2026-12-14. Fonte: PARECER-TECNICO-M55-LOJA-CONNECTIONCYBER.md (seção 10, evidências de 13 e 14/12), docs\retomada\retomada-20261213-2328.md, REGISTRO-AMBIENTES.md e INVENTARIO-GERAL-2026-12-11.md (hub, 00.05), docs\retomada\retomada-20261212-1757.md, connectioncyber-docs\RETOMADA-M55-G6-2026-12-12.md, supabase\.temp\project-ref (staging e produção), `supabase projects list`, `vercel project ls` / `vercel project inspect` (time connectioncyberso), git remote -v. Antes de qualquer SQL, link ou comando, escrever **Onde / Projeto / Ambiente / Banco** com os dados desta ficha.
+
+**Pastas**
+
+- Pasta de trabalho (TESTE): `F:\newproject\connectioncyber\connectioncyber-staging`
+- Pasta de produção (só leitura para agentes): `F:\newproject\connectioncyber\connectioncyber`
+- Primeiro comando de qualquer sequência: `Set-Location -LiteralPath "F:\newproject\connectioncyber\connectioncyber-staging"`
+
+**Bancos (Supabase)**
+
+| Banco | Ref / nome | Ambiente | Situação | Uso |
+|---|---|---|---|---|
+| Produção | `qfggetvashdxyuvlhihq` (projeto `connectioncyber`) | **PRODUÇÃO** | ATIVO (plano Free, sem backup automático) | Portal e loja M55 (0070 aplicada em 12/12). Mudança só com autorização e checklist próprios. CLI da pasta de produção ligado a ele desde 12/12/2026. |
+| Teste | `ozvylnaipubrmaadikvk` | TESTE | ATIVO | Dev local, CI e Preview. CLI da pasta de staging ligado a ele. |
+
+**Links**
+
+- SQL PRODUÇÃO: https://supabase.com/dashboard/project/qfggetvashdxyuvlhihq/sql/new
+- SQL TESTE: https://supabase.com/dashboard/project/ozvylnaipubrmaadikvk/sql/new
+- Site PRODUÇÃO: https://www.connectioncyber.com.br
+- Loja PRODUÇÃO: https://www.connectioncyber.com.br/loja (o site repassa `/loja` para o domínio próprio)
+- Loja PRODUÇÃO, domínio próprio: https://loja.connectioncyber.com.br (projeto Vercel `portal-vendas`, CNAME no DNS, ativo desde 13/12/2026)
+- Webhook Mercado Pago PRODUÇÃO (aplicação CCyber, modo de produção): https://www.connectioncyber.com.br/loja/api/webhooks/mercadopago (eventos Pagamentos e Planos e assinaturas; 200 na simulação de 14/12/2026)
+- Supabase Auth PRODUÇÃO, Redirect URLs: `https://www.connectioncyber.com.br/loja/**` e `https://connectioncyber.com.br/loja/**` (13/12/2026). Site URL ainda `http://localhost:3000` (decisão do Joaquim em 13/12, revisar)
+- Site TESTE: Preview da Vercel, URL nova a cada deploy. Lista: https://vercel.com/connectioncyberso/connectioncyber/deployments
+- Vercel (site, `apps/site`): https://vercel.com/connectioncyberso/connectioncyber
+- Vercel (portal): https://vercel.com/connectioncyberso/connectioncyber-portal
+- Vercel (loja, `apps/loja`): https://vercel.com/connectioncyberso/portal-vendas — nome antigo; o projeto publica `apps/loja` deste repo (branch de produção `main`). Não confundir com o repositório `connection-cyber-so/portal-vendas` / pasta `portal-vendas-staging`, que foram SUBSTITUÍDOS.
+- GitHub: https://github.com/connection-cyber-so/connectioncyber
+- GitHub PRs: https://github.com/connection-cyber-so/connectioncyber/pulls
+
+**Contas**
+
+- GitHub: conta `connection-cyber-so` no `gh`. Depois de usar, voltar para `connection-adega-sb`.
+- Vercel: time `connectioncyberso` (plano Hobby), CLI logado como `connectioncyberso-4615`. O conector Vercel do Claude está em outra conta (time `nuvem-de-papel`): para este projeto usar o CLI `vercel ... --scope connectioncyberso`.
+- Supabase: organização `connection-cyber-so Org` (`qntrbtjwmxibdfejivlm`). O login global do CLI é de outra conta, sem acesso à produção: comando na produção precisa de token próprio dessa organização.
+
+**Contato do produto**
+
+- Padrão: dados da empresa (`F:\connectioncyber-technology-hub\00 Central de Controle e Governança\00.05 Inventário de Projetos\DADOS-EMPRESA.md`).
+- Contato próprio do produto: nenhum.
+
+**Regra:** banco, site ou conta que não estiver nesta ficha é "ficha do projeto ausente": perguntar ao Joaquim, nunca adivinhar.
+
 ## Repo identity
 
 This clone is **`connectioncyber-staging`** — the `staging` branch working copy, always a

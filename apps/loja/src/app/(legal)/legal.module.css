@@ -1,0 +1,111 @@
+/* Textos legais: leitura longa, coluna estreita. */
+
+.pagina {
+  max-width: 44rem;
+  padding-block: clamp(2.5rem, 8vw, 4.5rem);
+}
+
+.texto {
+  line-height: 1.6;
+}
+
+.texto h1 {
+  font-size: var(--t3);
+  font-weight: 800;
+  font-stretch: 72%;
+  line-height: 1.05;
+  color: var(--tinta);
+}
+
+.texto h2 {
+  margin-top: 2.25rem;
+  font-size: var(--t1);
+  font-weight: 750;
+  line-height: 1.2;
+  color: var(--tinta);
+}
+
+.texto p,
+.texto ul,
+.texto table {
+  margin-top: 0.85rem;
+}
+
+.texto ul {
+  padding-left: 1.25rem;
+}
+
+.texto li + li {
+  margin-top: 0.35rem;
+}
+
+.texto a {
+  font-weight: 650;
+  color: var(--tinta);
+  text-underline-offset: 0.25em;
+}
+
+.atualizacao {
+  margin-top: 0.6rem;
+  color: var(--grafite-suave);
+}
+
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 2px solid var(--tinta);
+}
+
+.tabela th,
+.tabela td {
+  padding: 0.6rem 0.5rem 0.6rem 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--linha);
+}
+
+.tabela th {
+  font-weight: 700;
+}
+
+.rodape {
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--linha);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+
+.rodape a {
+  font-weight: 650;
+  color: var(--tinta);
+  text-underline-offset: 0.25em;
+}
+
+@media (max-width: 40rem) {
+  .tabela,
+  .tabela tbody,
+  .tabela tr,
+  .tabela td {
+    display: block;
+  }
+
+  .tabela thead {
+    display: none;
+  }
+
+  .tabela tr {
+    padding-block: 0.4rem;
+    border-bottom: 1px solid var(--linha);
+  }
+
+  .tabela td {
+    padding: 0.15rem 0;
+    border: 0;
+  }
+
+  .tabela td:first-child {
+    font-weight: 700;
+  }
+}

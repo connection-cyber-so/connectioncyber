@@ -136,51 +136,114 @@ a {
 .pf-painel-body {
   flex: 1;
   width: 100%;
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 24px;
   display: flex;
-  gap: 20px;
-  align-items: flex-start;
+  align-items: stretch;
 }
 
+/* M55-G3 — menu por módulos encostado à esquerda (antes ficava centralizado
+   junto com o conteúdo e listava 24 links soltos). Cada módulo abre e fecha. */
 .pf-sidebar {
-  width: 220px;
+  width: 250px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 2px;
+  padding: 18px 12px;
+  border-right: 1px solid var(--cc-border);
+  background: var(--cc-bg);
+}
+
+.pf-sidebar-home {
+  display: block;
+  padding: 9px 12px;
+  margin-bottom: 8px;
+  border-radius: var(--cc-radius-sm);
+  color: var(--cc-text);
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.pf-sidebar-home:hover,
+.pf-sidebar-home.active {
+  background: var(--cc-bg-alt);
 }
 
 .pf-sidebar-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
-.pf-sidebar-group-label {
-  font-size: 0.68rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+.pf-sidebar-module {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--cc-radius-sm);
+  background: transparent;
+  color: var(--cc-text);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pf-sidebar-module:hover {
+  background: var(--cc-bg-alt);
+}
+
+.pf-sidebar-module.current {
+  color: var(--cc-primary);
+}
+
+.pf-sidebar-module span {
+  flex: 1;
+}
+
+.pf-sidebar-icon {
+  flex-shrink: 0;
   color: var(--cc-text-muted);
-  font-weight: 700;
-  padding: 0 2px;
 }
 
-/* M19-G2 — item de menu limpo: caixa com borda de 1.5px em cada um dos ~20
-   links (padrão de 2026-08-15) ficava pesado/repetitivo com o menu agrupado
-   em seções (M19-G1). Trocado por link plano com barra de destaque lateral
-   no item ativo — mesma cor de marca (laranja), menos ruído visual. */
+.pf-sidebar-module.current .pf-sidebar-icon {
+  color: var(--cc-orange);
+}
+
+.pf-sidebar-chevron {
+  flex-shrink: 0;
+  color: var(--cc-text-muted);
+  transition: transform 0.15s ease;
+}
+
+.pf-sidebar-group.open .pf-sidebar-chevron {
+  transform: rotate(90deg);
+}
+
+.pf-sidebar-items {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 2px 0 8px 19px;
+  padding-left: 9px;
+  border-left: 1px solid var(--cc-border);
+}
+
+.pf-sidebar-items[hidden] {
+  display: none;
+}
+
 .pf-sidebar-link {
   display: block;
-  padding: 10px 12px;
+  padding: 7px 10px;
   border-radius: var(--cc-radius-sm);
-  border: 1px solid transparent;
   border-left: 3px solid transparent;
   background: transparent;
   color: var(--cc-text-muted);
-  font-size: 0.86rem;
-  font-weight: 600;
+  font-size: 0.82rem;
+  font-weight: 500;
   text-decoration: none;
 }
 
@@ -193,6 +256,28 @@ a {
   background: var(--cc-bg-alt);
   border-left-color: var(--cc-orange);
   color: var(--cc-primary);
+  font-weight: 600;
+}
+
+.pf-painel-body > .pf-content {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px 28px 40px;
+}
+
+@media (max-width: 900px) {
+  .pf-painel-body {
+    flex-direction: column;
+  }
+  .pf-sidebar {
+    width: 100%;
+    border-right: 0;
+    border-bottom: 1px solid var(--cc-border);
+  }
+  .pf-painel-body > .pf-content {
+    padding: 20px 16px 40px;
+  }
 }
 
 .pf-footer {
@@ -568,3 +653,22 @@ a {
 .pf-detail-section{margin-top:12px;padding-top:12px;border-top:1px solid var(--cc-border)}.pf-detail-section h4{margin:0 0 8px;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--cc-text-muted)}
 .pf-attribute-field{display:flex;flex-direction:column;gap:4px}.pf-attribute-field .pf-required{color:var(--cc-red);margin-left:3px}
 .pf-mini-list{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.82rem}.pf-mini-list li{padding:6px 8px;background:var(--cc-bg);border-radius:var(--cc-radius-sm)}
+/* M55-G3 · financeiro da Connection Cyber (/contas, /contas/contratos, /loja-admin) */
+.cc-fin-abas{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}.cc-fin-abas a{padding:7px 12px;border:1px solid var(--cc-border);border-radius:100px;font-size:.82rem;color:var(--cc-text);text-decoration:none}.cc-fin-abas a[aria-current="page"]{border-color:var(--cc-orange);color:var(--cc-orange);font-weight:600}
+.cc-fin-mesnav{display:flex;justify-content:space-between;gap:8px;margin-bottom:16px}.cc-fin-mesnav .pf-button{width:auto;margin:0;text-decoration:none}
+.cc-fin-cards{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:16px}
+.cc-fin-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px;margin-top:12px}
+.cc-fin-form .pf-button{width:auto}
+.cc-fin-linha{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cc-fin-linha input,.cc-fin-linha select{padding:5px 7px;border:1px solid var(--cc-border);border-radius:var(--cc-radius-sm);background:var(--cc-bg);color:var(--cc-text);font-size:.78rem}.cc-fin-linha .pf-button{width:auto;margin:0;padding:6px 10px;font-size:.78rem}.cc-fin-linha .pf-error,.cc-fin-linha .pf-success{flex-basis:100%;margin:2px 0 0}
+.cc-fin-botoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.cc-fin-botoes .pf-button{width:auto;margin:0}
+.cc-fin-abrir{width:auto;margin:0}.cc-fin-gaveta-fechada .pf-success{margin:10px 0 0}.cc-fin-gaveta-fechada.mini .pf-success{margin:4px 0 0;font-size:.76rem}
+.cc-fin-gaveta{border:1.5px solid var(--cc-orange);border-radius:var(--cc-radius-md);padding:16px;background:var(--cc-bg-alt)}
+.cc-fin-gaveta-topo{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.cc-fin-fechar{width:34px;height:34px;flex-shrink:0;border:1px solid var(--cc-border);border-radius:50%;background:var(--cc-bg);color:var(--cc-text);font-size:1rem;cursor:pointer}.cc-fin-fechar:hover{border-color:var(--cc-danger);color:var(--cc-danger)}
+.cc-fin-mini{margin-top:6px;padding:5px 12px;border:1px solid var(--cc-border);border-radius:100px;background:var(--cc-bg);color:var(--cc-text-muted);font:inherit;font-size:.78rem;cursor:pointer}.cc-fin-mini:hover{border-color:var(--cc-orange);color:var(--cc-text)}
+.cc-fin-gaveta-mini{margin-top:6px;padding:8px;border:1px solid var(--cc-orange);border-radius:var(--cc-radius-sm);background:var(--cc-bg-alt)}
+.cc-fin-linha .cc-fin-botoes{gap:6px}
+.cc-fin-tabela td{vertical-align:top}.cc-fin-encerrado td{opacity:.55}
+.cc-pill-pago{background:color-mix(in srgb,var(--cc-success) 18%,transparent);color:var(--cc-success)}
+.cc-pill-atraso{background:color-mix(in srgb,var(--cc-danger) 18%,transparent);color:var(--cc-danger)}
+.cc-pill-aberto{background:color-mix(in srgb,var(--cc-warning) 18%,transparent);color:var(--cc-warning)}

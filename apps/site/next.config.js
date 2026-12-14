@@ -13,8 +13,19 @@ const nextConfig = {
       { protocol: 'https', hostname: '**.supabase.co' },
     ],
   },
+  // A loja (apps/loja, basePath /loja) e outra "zona" de connectioncyber.com.br:
+  // o site so repassa /loja para ela. Os cabecalhos de seguranca da loja sao os dela,
+  // por isso /loja fica fora da CSP do site (a CSP do site bloquearia o Mercado Pago).
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [{ source: '/:path((?!loja(?:/|$)).*)', headers: securityHeaders }];
+  },
+  async rewrites() {
+    const loja = (process.env.LOJA_URL || '').trim().replace(/\/+$/, '');
+    if (!loja) return [];
+    return [
+      { source: '/loja', destination: `${loja}/loja` },
+      { source: '/loja/:path+', destination: `${loja}/loja/:path+` },
+    ];
   },
 };
 
