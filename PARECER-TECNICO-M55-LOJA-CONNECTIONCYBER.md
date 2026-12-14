@@ -233,3 +233,40 @@ CD, NF-e etc.) **não** entram agora.
   - O SMTP foi ligado com o Resend (`smtp.resend.com:465`, remetente `nao-responda@connectioncyber.com.br`, chave nova só para envio).
 - **Pausa em 12/12/2026:** próximo é o passo 5 (variáveis de Production do `portal-vendas`).
   - Roteiro de retomada: `connectioncyber-docs\RETOMADA-M55-G6-2026-12-12.md`.
+
+### Evidências do G6 (13 e 14/12/2026)
+
+- **Passo 5** (Joaquim): variáveis de Production do `portal-vendas` trocadas.
+  - Supabase de produção, Mercado Pago real (CCyber), `CRON_SECRET` novo e `NEXT_PUBLIC_APP_URL=https://www.connectioncyber.com.br`.
+  - `MERCADOPAGO_PAYER_EMAIL_TESTE` saiu de Production e ficou só no Preview.
+- **Passo 6:**
+  - Domínio `loja.connectioncyber.com.br` verificado no `portal-vendas`, CNAME no DNS, HTTPS 200.
+  - `LOJA_URL` criada no projeto `connectioncyber` (site), Production.
+- **Passo 7:** fora (Vercel Pro adiado, risco aceito pelo Joaquim em 12/12).
+- **Passo 8:** merge do PR #2 no `main` (`39a9d2a`). Os 3 projetos da Vercel ficaram READY.
+- **Defeito 1, cadastro com "Invalid Server Actions request":**
+  - Causa: o site (www) repassa `/loja` para `loja.connectioncyber.com.br`, e o `origin` não batia com o host.
+  - Correção: `experimental.serverActions.allowedOrigins` em `apps/loja/next.config.ts` (`e5608ac`).
+  - Entrega: ramo `hotfix/m55-loja-origem`, PR #3, merge no `main` em `bf5a1bb`, deploy READY.
+- **Defeito 2, links do e-mail caindo em `localhost:3000`:**
+  - Causa: a Redirect URL com `www` tinha sido salva com um ponto no final.
+  - Correção: Redirect URLs `https://www.connectioncyber.com.br/loja/**` e `https://connectioncyber.com.br/loja/**`.
+  - O Site URL do Supabase de produção continua `http://localhost:3000` (decisão do Joaquim, 13/12; revisar depois).
+- **Defeito 3, "Não foi possível abrir o pagamento":**
+  - Log: `insert_undefined`. A `SUPABASE_SECRET_KEY` de Production era recusada (401).
+  - Correção: chave trocada pelo Joaquim em 13/12 23:24, redeploy `portal-vendas-gu1syyndr` READY às 23:25.
+- **Passo 10a** (conta `connectioncyberportal@gmail.com`): cadastro, confirmação por e-mail, login e troca de senha validados.
+  - O link de redefinição só funciona no mesmo navegador do pedido (PKCE).
+- **Passo 10b, checkout (14/12):** `/loja/assinar?plano=essencial&ciclo=mensal` abriu o Mercado Pago com "ConnectionCyber - plano Essencial (mensal)", R$ 120,00. Não houve pagamento.
+  - Ficaram 2 assinaturas pendentes no Mercado Pago (13/12 17:05 e 14/12), sem cartão e sem cobrança. Vencem sozinhas.
+- **Passo 9, webhook de produção (14/12):**
+  - Painel da aplicação CCyber, modo de produção: URL `https://www.connectioncyber.com.br/loja/api/webhooks/mercadopago`, eventos "Pagamentos (legacy)" e "Planos e assinaturas".
+  - "Simular notificação" para a URL de produção, `data.id` 123456:
+    - `subscription_preapproval`: **200 OK**.
+    - `payment`: **200 OK**.
+  - O que o 200 prova (pelo código do webhook): o repasse `/loja` chega à loja, o HMAC confere com `MERCADOPAGO_WEBHOOK_SECRET` (senão 401), o token do Mercado Pago é aceito e a gravação em `loja_webhook_events` funciona com a chave nova (senão 500).
+  - Ficaram 2 linhas de teste em `loja_webhook_events` (recurso 123456, inexistente). Sem efeito.
+- **Decisão do Joaquim (14/12/2026):** a compra real de R$ 120 fica adiada, porque o cartão não tem limite.
+  - A primeira venda real será acompanhada de perto: logs do `portal-vendas`, `loja_payments`, aviso de venda e acesso no `/loja/admin`.
+  - O critério de aceite "compra real aprovada, aviso, acesso, cancelamento e estorno" continua **pendente**.
+  - O G6 só fecha depois dessa primeira venda real, com cancelamento e estorno testados, ou com o estorno feito dentro da garantia de 7 dias.
