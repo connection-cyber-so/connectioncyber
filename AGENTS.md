@@ -15,7 +15,7 @@ O desenvolvedor lendo isso tem TDAH. Formate TODAS as respostas para que um cér
 
 ## Ficha do projeto
 
-Atualizada em 2026-12-12. Fonte: REGISTRO-AMBIENTES.md e INVENTARIO-GERAL-2026-12-11.md (hub, 00.05), docs\retomada\retomada-20261212-1757.md, connectioncyber-docs\RETOMADA-M55-G6-2026-12-12.md, supabase\.temp\project-ref (staging e produção), `supabase projects list`, `vercel project ls` / `vercel project inspect` (time connectioncyberso), git remote -v. Antes de qualquer SQL, link ou comando, escrever **Onde / Projeto / Ambiente / Banco** com os dados desta ficha.
+Atualizada em 2026-12-14. Fonte: PARECER-TECNICO-M55-LOJA-CONNECTIONCYBER.md (seção 10, evidências de 13 e 14/12), docs\retomada\retomada-20261213-2328.md, REGISTRO-AMBIENTES.md e INVENTARIO-GERAL-2026-12-11.md (hub, 00.05), docs\retomada\retomada-20261212-1757.md, connectioncyber-docs\RETOMADA-M55-G6-2026-12-12.md, supabase\.temp\project-ref (staging e produção), `supabase projects list`, `vercel project ls` / `vercel project inspect` (time connectioncyberso), git remote -v. Antes de qualquer SQL, link ou comando, escrever **Onde / Projeto / Ambiente / Banco** com os dados desta ficha.
 
 **Pastas**
 
@@ -35,7 +35,10 @@ Atualizada em 2026-12-12. Fonte: REGISTRO-AMBIENTES.md e INVENTARIO-GERAL-2026-1
 - SQL PRODUÇÃO: https://supabase.com/dashboard/project/qfggetvashdxyuvlhihq/sql/new
 - SQL TESTE: https://supabase.com/dashboard/project/ozvylnaipubrmaadikvk/sql/new
 - Site PRODUÇÃO: https://www.connectioncyber.com.br
-- Loja PRODUÇÃO: https://www.connectioncyber.com.br/loja (domínio loja.connectioncyber.com.br entra no G6 passo 6)
+- Loja PRODUÇÃO: https://www.connectioncyber.com.br/loja (o site repassa `/loja` para o domínio próprio)
+- Loja PRODUÇÃO, domínio próprio: https://loja.connectioncyber.com.br (projeto Vercel `portal-vendas`, CNAME no DNS, ativo desde 13/12/2026)
+- Webhook Mercado Pago PRODUÇÃO (aplicação CCyber, modo de produção): https://www.connectioncyber.com.br/loja/api/webhooks/mercadopago (eventos Pagamentos e Planos e assinaturas; 200 na simulação de 14/12/2026)
+- Supabase Auth PRODUÇÃO, Redirect URLs: `https://www.connectioncyber.com.br/loja/**` e `https://connectioncyber.com.br/loja/**` (13/12/2026). Site URL ainda `http://localhost:3000` (decisão do Joaquim em 13/12, revisar)
 - Site TESTE: Preview da Vercel, URL nova a cada deploy. Lista: https://vercel.com/connectioncyberso/connectioncyber/deployments
 - Vercel (site, `apps/site`): https://vercel.com/connectioncyberso/connectioncyber
 - Vercel (portal): https://vercel.com/connectioncyberso/connectioncyber-portal
