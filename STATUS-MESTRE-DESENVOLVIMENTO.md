@@ -2401,7 +2401,7 @@ Próxima ação: push do `feat/m55-loja` e merge em `staging`. Depois, acompanha
 <!-- M56-PILOTO-START -->
 ## M56 — Piloto Mania de Modas no portal (14/12/2026)
 
-Estado: **G0 em andamento** (fase aberta em 14/12/2026). Ramo `feat/m56-piloto-mania-de-modas`, criado a partir do `staging` (`97b92a4`). Frente separada da M55: não mexe em `apps/loja`.
+Estado: **G1 concluída em 15/12/2026**; G0 com itens pendentes do Joaquim (fase aberta em 14/12/2026). Ramo `feat/m56-piloto-mania-de-modas`, criado a partir do `staging` (`97b92a4`). Frente separada da M55: não mexe em `apps/loja`.
 
 Escopo: pôr a Mania de Modas no ar dentro do portal ConnectionCyber, em `maniademoda.connectioncyber.com.br`, com vitrine, catálogo com grade tamanho × cor, carrinho, checkout com Mercado Pago, pedidos, área do cliente e área corporativa, tudo nas tabelas `erp_*`. Depois, a Casa de Bolos Aconchego entra pelo mesmo caminho. Plano aprovado pelo Joaquim em 14/12/2026 (fases na seção 5): `F:\connectioncyber-technology-hub\00 Central de Controle e Governança\00.07 Roadmap Tecnológico\PLANO-PILOTO-MANIA-DE-MODAS-v0.2-RASCUNHO.md`. Handoff da abertura: `HANDOFF-M56-PILOTO-MANIA-DE-MODAS.md`, na mesma pasta.
 
@@ -2426,5 +2426,7 @@ Achado (14/12/2026): `.docs/manual-ativacao-mania-de-modas.html` (commit `67bddf
 
 Riscos: a Hostinger não é plano B da Vercel (o plano B é a VPS); Vercel Hobby proíbe uso comercial (produção exige o Pro); origem das fotos ainda indefinida (afeta a G4); conferir plano e backup do Supabase antes de usar dados reais; outra sessão pode mexer no monorepo (ramo próprio, merge só com portão). Pela D20, o endereço `maniademoda.connectioncyber.com.br` passa do `connectioncyber-portal` (curinga) para o `connectioncyber-vitrine`: antes da G7, conferir por onde a dona e a equipe entram no portal (hoje o login responde em `maniademoda.connectioncyber.com.br/login`).
 
-Próxima ação: o Joaquim cria o projeto Vercel `connectioncyber-vitrine` (D20) e envia a planilha, a grade e a conta do Mercado Pago. Antes da G1, conferir no staging, só com leitura, o tenant e o domínio que já existem. Commit só com "commit local"; push só com "push".
+G1 concluída (15/12/2026, GATE_CONCLUIDO, relatório `RELATORIO-M56-G1-ESPELHO-NDP.md`): o handoff `HANDOFF-G1-ESPELHO-MANIA-DE-MODAS.md` trocou a G1 de conferência pelo espelho da Nuvem de Papel (plano v0.3; D15 revista: estrutura da NDP em tabelas próprias, `erp_*` intocadas; D21 a D25). Migrations 0072 a 0078 com preflight, rollback e verificação; pgTAP 21 de 21 no banco local recriado do zero; o Joaquim rodou o arquivo único no TESTE (7 de 7, 0 falhas) e `varejo_preparar_empresa` na Mania de Modas (60 contas, 4 centros de custo, 3 planos, 3 locais, 5 réguas, 3 regras de carrinho); vitrine em `localhost:3005` sem "tabela não encontrada". Usuário de teste `admin@maniademoda.com.br` criado pelo Joaquim no TESTE. Achados para a G2: o acesso da vitrine ainda vem de `erp_tenant_memberships`/`erp_roles` (função `storefront_has_permission`), não de `varejo_profiles`; o rodapé mostra os dados da Nuvem de Papel. Slug no TESTE `maniademodas` contra a D19 (`maniademoda`): decidir antes da G7.
+
+Próxima ação: commit local dos arquivos da G1; depois, abrir a G2 (vitrine neutra e acesso pelo espelho). Continuam com o Joaquim: o projeto Vercel `connectioncyber-vitrine` (D20), a planilha, a grade e a conta do Mercado Pago. Commit só com "commit local"; push só com "push".
 <!-- M56-PILOTO-END -->
