@@ -8,7 +8,7 @@ import { PAPEIS_GESTAO } from "@/lib/rbac";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Configurações · Usuários — Nuvem de Papel",
+  title: "Configurações · Usuários",
   description: "Gestão de usuários e papéis da equipe (RBAC).",
 };
 
@@ -22,13 +22,13 @@ export default async function UsuariosPage() {
   const admin = createAdminClient();
   const [usuariosRes, meuRes] = await Promise.all([
     admin
-      .from("profiles")
-      .select("id, email, full_name, role, status, created_at")
+      .from("varejo_profiles")
+      .select("id:user_id, email, full_name, role, status, created_at")
       .order("created_at", { ascending: true }),
     admin
-      .from("profiles")
-      .select("id, role, status")
-      .eq("id", user.id)
+      .from("varejo_profiles")
+      .select("id:user_id, role, status")
+      .eq("user_id", user.id)
       .maybeSingle(),
   ]);
 

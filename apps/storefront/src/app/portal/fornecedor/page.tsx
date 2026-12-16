@@ -10,7 +10,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Portal do Fornecedor — Nuvem de Papel",
+  title: "Portal do Fornecedor",
   description: "Pedidos de compra em aberto e registro de recebimento.",
 };
 
@@ -23,7 +23,7 @@ export default async function PortalFornecedorPage() {
 
   const admin = createAdminClient();
   const [meuRes, fornRes] = await Promise.all([
-    admin.from("profiles").select("role, status").eq("id", user.id).maybeSingle(),
+    admin.from("varejo_profiles").select("role, status").eq("user_id", user.id).maybeSingle(),
     admin.from("suppliers").select("id, name").eq("user_id", user.id).maybeSingle(),
   ]);
 

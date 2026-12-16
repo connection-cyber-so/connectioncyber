@@ -13,7 +13,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Despesas — Nuvem de Papel",
+  title: "Despesas",
   description: "Lançamento de despesas e rateio por centro de custo.",
 };
 
@@ -26,7 +26,7 @@ export default async function DespesasPage() {
 
   const admin = createAdminClient();
   const [meuRes, contasRes, centrosRes, despesasRes] = await Promise.all([
-    admin.from("profiles").select("role, status").eq("id", user.id).maybeSingle(),
+    admin.from("varejo_profiles").select("role, status").eq("user_id", user.id).maybeSingle(),
     admin
       .from("account_catalog")
       .select("code, name, dre_grupo")

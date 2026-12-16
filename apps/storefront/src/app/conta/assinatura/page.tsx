@@ -8,8 +8,8 @@ import { BotaoCancelarAssinatura } from "@/components/clube/BotaoCancelarAssinat
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Minha assinatura - Nuvem de Papel",
-  description: "Acompanhe e cancele sua assinatura do Clube Nuvem de Papel.",
+  title: "Minha assinatura",
+  description: "Acompanhe e cancele sua assinatura do clube.",
 };
 
 type Assinatura = {
@@ -73,15 +73,7 @@ export default async function MinhaAssinaturaPage({
   const podeCancelar = assinatura && ["ativa", "pendente"].includes(assinatura.status);
 
   return (
-    <main
-      style={{
-        maxWidth: 760,
-        margin: "0 auto",
-        padding: "40px 24px 72px",
-        background: "var(--bg-cotton)",
-        minHeight: "calc(100vh - 64px)",
-      }}
-    >
+    <main className="conta-pagina">
       <div
         style={{
           display: "flex",
@@ -95,7 +87,7 @@ export default async function MinhaAssinaturaPage({
         <h1 style={{ fontSize: 26, color: "var(--ink, #241c2b)", margin: 0 }}>
           Minha assinatura
         </h1>
-        <Link href="/conta/pedidos" style={{ fontSize: 14, color: "var(--pink-600, #e084ac)" }}>
+        <Link href="/conta/pedidos" style={{ fontSize: 14, color: "var(--pink-600, #FC99D3)" }}>
           Ver meus pedidos
         </Link>
       </div>
@@ -131,7 +123,7 @@ export default async function MinhaAssinaturaPage({
             href="/clube"
             style={{
               display: "inline-block",
-              background: "var(--pink-600, #e084ac)",
+              background: "var(--pink-600, #FC99D3)",
               color: "var(--on-accent, #fff)",
               padding: "13px 26px",
               borderRadius: "var(--radius-control, 10px)",

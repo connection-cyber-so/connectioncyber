@@ -7,6 +7,7 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentTenantId } from "@/lib/tenant";
+import { getMarca } from "@/lib/marca";
 
 type ResultadoEnvio = { ok: boolean; motivo?: string; id?: string };
 
@@ -21,29 +22,28 @@ export type OpcoesEnvio = {
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const REMETENTE_PADRAO = "Nuvem de Papel <contatos@nuvemdepapel.com.br>";
 
 export function resendConfigurado(): boolean {
   return Boolean(process.env.RESEND_API_KEY);
 }
 
-function remetenteBruto(): string {
-  return process.env.RESEND_FROM || REMETENTE_PADRAO;
-}
-
-function remetente(): { email: string; nome: string | null } {
-  const bruto = remetenteBruto().trim();
+// M56-G2: sem remetente fixo da Nuvem de Papel. O endereço vem de
+// RESEND_FROM (domínio verificado no Resend); sem ele, nada é enviado.
+// O nome de exibição, quando RESEND_FROM não traz um, é o da loja.
+async function remetente(): Promise<{ email: string; nome: string | null } | null> {
+  const bruto = (process.env.RESEND_FROM ?? "").trim();
+  if (!bruto) return null;
   const m = /^(.*)<([^>]+)>$/.exec(bruto);
-  if (m) {
-    const nome = m[1].trim().replace(/^"|"$/g, "");
-    return { email: m[2].trim(), nome: nome || null };
-  }
-  return { email: bruto, nome: null };
+  const email = (m ? m[2] : bruto).trim();
+  if (!EMAIL_RE.test(email)) return null;
+  const nome = m ? m[1].trim().replace(/^"|"$/g, "") : "";
+  return { email, nome: nome || (await getMarca()).nome };
 }
 
-// Caixa de avisos internos (ex.: novo pedido de revenda para o master).
-export function emailAvisos(): string {
-  return process.env.EMAIL_AVISOS || "admin@nuvemdepapel.com.br";
+// Caixa de avisos internos (ex.: novo pedido de revenda para o master):
+// EMAIL_AVISOS, senão o e-mail do cadastro da empresa. Vazio = não envia.
+export async function emailAvisos(): Promise<string> {
+  return process.env.EMAIL_AVISOS || (await getMarca()).email;
 }
 
 function escaparHtml(valor: string): string {
@@ -65,7 +65,7 @@ export function codigoPedido(pedidoId: string): string {
 function rodape(): string {
   return (
     '<p style="color:#8A8296;font-size:12px;margin-top:24px">' +
-    "Nuvem de Papel — esta é uma mensagem automática.</p>"
+    "Esta é uma mensagem automática.</p>"
   );
 }
 
@@ -85,8 +85,12 @@ export async function enviarEmail(
     return { ok: false, motivo: "resend_ausente" };
   }
 
+  const de = await remetente();
+  if (!de) {
+    console.info(`[email] RESEND_FROM ausente ou inválido — nada enviado. para=${para} assunto="${assunto}"`);
+    return { ok: false, motivo: "remetente_ausente" };
+  }
   const admin = createAdminClient();
-  const de = remetente();
 
   // 1) fila local: sem trilha não envia (idempotência + auditoria da caixa)
   const { data: linha, error: erroInsert } = await admin
@@ -133,7 +137,8 @@ export async function enviarEmail(
         "Idempotency-Key": linha.id,
       },
       body: JSON.stringify({
-        from: remetenteBruto(),
+        // nome entre aspas: o nome da loja pode ter vírgula ou ponto
+        from: de.nome ? `"${de.nome.replace(/["\\<>\r\n]/g, "")}" <${de.email}>` : de.email,
         to: [para],
         subject: assunto,
         html,
@@ -175,10 +180,10 @@ export function templateConvite(
   const nomeSeguro = escaparHtml(nome || email);
   const emailSeguro = escaparHtml(email);
   return {
-    assunto: "Seu acesso à equipe Nuvem de Papel foi criado",
+    assunto: "Seu acesso à equipe da loja foi criado",
     html: [
       `<p>Olá ${nomeSeguro},</p>`,
-      `<p>Seu acesso à área da equipe Nuvem de Papel foi criado com o e-mail <strong>${emailSeguro}</strong>.</p>`,
+      `<p>Seu acesso à área da equipe da loja foi criado com o e-mail <strong>${emailSeguro}</strong>.</p>`,
       `<p>Use a senha que foi informada fora deste e-mail. Se precisar redefini-la, use “Esqueci a senha” na tela de login.</p>`,
       rodape(),
     ].join(""),
@@ -296,7 +301,7 @@ export function templateReativacao(
   const nomeSeguro = escaparHtml(nome || "cliente");
   const itemSeguro = escaparHtml(primeiroItem || "");
   return {
-    assunto: "Tudo bem por aí? Novidades na Nuvem de Papel",
+    assunto: "Tudo bem por aí? Temos novidades na loja",
     html: [
       `<p>Olá ${nomeSeguro},</p>`,
       "<p>Faz tempo que você passa por aqui e a gente queria saber como está tudo.</p>",
@@ -319,12 +324,12 @@ export function templatePedidoAvaliado(
   const nomeSeguro = escaparHtml(nome || "cliente");
   const linkSeguro = escaparHtml(linkAvaliacao);
   return {
-    assunto: `Obrigado pelo pedido ${codigo}! Avalie a Nuvem de Papel`,
+    assunto: `Obrigado pelo pedido ${codigo}! Avalie sua compra`,
     html: [
       `<p>Olá ${nomeSeguro},</p>`,
       `<p>Obrigado por comprar com a gente no pedido <strong>${codigo}</strong>.</p>`,
-      "<p>Se puder, leva 30 segundos para avaliar a Nuvem de Papel no Google. Sua opinião ajuda bastante quem está procurando papelaria:</p>",
-      `<p><a href="${linkSeguro}">Avaliar a Nuvem de Papel no Google</a></p>`,
+      "<p>Se puder, leva 30 segundos para avaliar a loja no Google. Sua opinião ajuda bastante quem está procurando onde comprar:</p>",
+      `<p><a href="${linkSeguro}">Avaliar a loja no Google</a></p>`,
       "<p>Se algo não saiu como esperado, responda este e-mail e a gente resolve antes.</p>",
       rodape(),
     ].join(""),
@@ -387,6 +392,69 @@ export function templatePedidoCompra(
       "<p>Olá,</p>",
       `<p>Emitimos o pedido de compra <strong>${codigo}</strong> no valor de <strong>${brl(total)}</strong>.</p>`,
       "<p>O acompanhamento (recebimentos e saldo a pagar) está no Portal do Fornecedor.</p>",
+      rodape(),
+    ].join(""),
+  };
+}
+
+// Aviso interno de pedido corporativo (etapa 4 de "Contas do Cliente" -
+// 21/11/2026): cada pedido PJ avisa a loja para o atendimento acompanhar de
+// perto. E-mail agora; WhatsApp fica para quando houver conta Meta Business.
+export type DadosAlertaCorporativo = {
+  razaoSocial: string;
+  cnpj: string;
+  comprador: string;
+  vendaNumero: string | null;
+  pedidoId: string;
+  total: number;
+  condicao: string | null;
+  vencimento: string | null;
+  itens: { sku: string; nome: string; quantidade: number; total: number }[];
+  entrega: { logradouro?: string | null; numero?: string | null; bairro?: string | null; cidade?: string | null; uf?: string | null; cep?: string | null } | null;
+  observacao: string | null;
+  linkPainel: string | null;
+};
+
+function cnpjFormatado(cnpj: string): string {
+  const d = cnpj.replace(/\D/g, "");
+  if (d.length !== 14) return cnpj;
+  return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
+}
+
+export function templateAlertaPedidoCorporativo(d: DadosAlertaCorporativo): { assunto: string; html: string } {
+  const numero = d.vendaNumero || codigoPedido(d.pedidoId);
+  const vence = d.vencimento ? d.vencimento.split("-").reverse().join("/") : null;
+  const linhas = d.itens
+    .map(
+      (i) =>
+        `<tr><td style="padding:4px 8px">${escaparHtml(i.sku)}</td><td style="padding:4px 8px">${escaparHtml(i.nome)}</td>` +
+        `<td style="padding:4px 8px;text-align:right">${i.quantidade}</td><td style="padding:4px 8px;text-align:right">${brl(i.total)}</td></tr>`
+    )
+    .join("");
+  const e = d.entrega;
+  const entrega = e
+    ? escaparHtml(
+        [[e.logradouro, e.numero].filter(Boolean).join(", "), e.bairro, [e.cidade, e.uf].filter(Boolean).join("/"), e.cep]
+          .filter(Boolean)
+          .join(" - ")
+      )
+    : "Retirada na loja";
+  return {
+    assunto: `Pedido corporativo ${numero} - ${d.razaoSocial} - ${brl(d.total)}`,
+    html: [
+      "<p>Olá,</p>",
+      `<p>Novo <strong>pedido corporativo</strong> de <strong>${escaparHtml(d.razaoSocial)}</strong> (CNPJ ${cnpjFormatado(d.cnpj)}), feito por ${escaparHtml(d.comprador)}.</p>`,
+      `<p>Pedido <strong>${escaparHtml(numero)}</strong> · total <strong>${brl(d.total)}</strong>` +
+        (d.condicao ? ` · ${escaparHtml(d.condicao)}` : "") +
+        (vence ? ` · vence em ${vence}` : "") +
+        "</p>",
+      '<table style="border-collapse:collapse;font-size:14px"><thead><tr>' +
+        '<th style="padding:4px 8px;text-align:left">SKU</th><th style="padding:4px 8px;text-align:left">Produto</th>' +
+        '<th style="padding:4px 8px;text-align:right">Qtd</th><th style="padding:4px 8px;text-align:right">Total</th>' +
+        `</tr></thead><tbody>${linhas}</tbody></table>`,
+      `<p><strong>Entrega:</strong> ${entrega}</p>`,
+      d.observacao ? `<p><strong>Observação:</strong> ${escaparHtml(d.observacao)}</p>` : "",
+      d.linkPainel ? `<p><a href="${escaparHtml(d.linkPainel)}">Abrir em Vendas</a></p>` : "<p>Veja o pedido em Vendas.</p>",
       rodape(),
     ].join(""),
   };

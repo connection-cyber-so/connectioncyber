@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { criarFornecedor } from "@/app/compras/actions";
 import { alternarStatus } from "@/app/configuracoes/usuarios/actions";
 import {
+  buscarGtinExterno,
+  decidirContaCorporativa,
   gerarDescricaoProduto,
   importarProdutoFornecedor,
   removerCliente,
@@ -12,17 +14,51 @@ import {
   salvarEmpresa,
   salvarProduto,
   type ClienteInput,
+  type DecisaoCorporativa,
   type EmpresaInput,
   type ProdutoInput,
 } from "@/app/configuracoes/cadastro/actions";
 import { gerarRelatorioProduto, type RelatorioProduto } from "@/app/configuracoes/importar/actions";
 import { gerarRelatorioPdf } from "@/lib/relatorio-pdf";
+import { useMarca } from "@/components/marca/MarcaProvider";
+import { ehLancamento, lancamentoPadrao, PRAZO_LANCAMENTO_DIAS } from "@/lib/lancamento";
 
 const UFS = [
   "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO",
 ];
 
-const FORNECEDORES_INICIAIS = ["Papelaria Central Ltda", "Distribuidora Papel & Arte", "Gráfica São José"];
+const FORNECEDORES_INICIAIS = ["Fornecedor Exemplo Ltda", "Distribuidora Exemplo", "Confecção Exemplo"];
+
+// 0043: Grupo > Subgrupo do catalogo - classificacao interna (nao fiscal),
+// definida na organizacao das fotos de produto (08/11/2026). Lista fixa serve
+// de sugestao no autocomplete; o dono pode digitar valor novo a vontade.
+const GRUPOS_PRODUTO = [
+  "Canetas e Lapiseiras",
+  "Lápis",
+  "Borrachas",
+  "Marcadores",
+  "Estojos",
+  "Cadernos",
+  "Blocos",
+  "Adesivos",
+  "Clipes",
+  "Calculadoras",
+  "Réguas",
+  "Livros",
+  "Brinquedos",
+  "Acessórios Diversos",
+];
+const SUBGRUPOS_POR_GRUPO: Record<string, string[]> = {
+  "Canetas e Lapiseiras": ["Canetas", "Lapiseiras"],
+  "Lápis": ["Lápis e Grafite", "Apontadores"],
+  "Marcadores": ["Marcadores e Canetinhas"],
+  "Cadernos": ["Cadernos, Agendas e Refil"],
+  "Blocos": ["Blocos de Notas e Post-its"],
+  "Adesivos": ["Adesivos e Fitas"],
+  "Clipes": ["Clipes, Corretivo e Acessórios"],
+  "Livros": ["Livros de Colorir e Atividades"],
+  "Brinquedos": ["Brinquedos e Miniaturas"],
+};
 
 const GTIN_DB: Record<string, Record<string, string>> = {
   "7898943477996": {
@@ -116,7 +152,7 @@ async function buscarCep(cep: string) {
 }
 
 const css = String.raw`
-.ct-screen{max-width:1240px;margin:20px auto 60px;padding:0 24px}
+.ct-screen{width:100%;max-width:100%;margin:20px 0 16px;padding:0 24px;box-sizing:border-box}
 .ct-window{background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-soft);overflow:hidden}
 .ct-header{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;padding:10px 22px;border-bottom:1px solid var(--border);background:var(--bg-cotton);overflow-x:auto}
 .ct-h-title{display:flex;flex-direction:column;flex-shrink:0;padding-right:12px;border-right:1px solid var(--border);margin-right:2px}
@@ -158,13 +194,20 @@ const css = String.raw`
 .ct-side{padding:18px 22px;background:var(--bg-cotton);display:flex;flex-direction:column;gap:16px}
 .ct-grp{margin-bottom:16px}
 .ct-grp-label{font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);font-weight:700;margin:0 0 10px}
+.ct-grp-label-sub{margin-top:6px}
 .ct-row{display:grid;gap:12px;margin-bottom:10px}
 .ct-r1{grid-template-columns:1fr}
 .ct-r2{grid-template-columns:1fr 1fr}
 .ct-r3{grid-template-columns:1fr 1fr 1fr}
 .ct-r4{grid-template-columns:1fr 1fr 1fr 1fr}
+.ct-r8{grid-template-columns:repeat(8,1fr)}
+.ct-r5{grid-template-columns:repeat(5,1fr)}
+.ct-r6{grid-template-columns:repeat(6,1fr)}
+.ct-field-alerta input{border-color:#dc2626;background:#fef2f2}
+.ct-alerta-compra{display:block;margin-top:6px;font-size:12px;font-weight:700;color:#b91c1c}
 /* linha de identificacao do produto: Fornecedor mais largo, Unidade pela metade */
 .ct-r4-forn{grid-template-columns:1fr 1.5fr 1fr .5fr}
+.ct-r3-forn{grid-template-columns:1fr 1.5fr 1fr}
 .ct-r-2-1{grid-template-columns:2fr 1fr}
 .ct-r-1-2{grid-template-columns:1fr 2fr}
 .ct-field label{display:block;font-size:.74rem;color:var(--ink-soft);margin-bottom:4px;font-weight:600}
@@ -193,6 +236,8 @@ const css = String.raw`
 .ct-ac-new-btn:hover{background:var(--pink-600);color:#fff}
 .ct-ac-list li.ct-ac-empty{color:var(--ink-soft);cursor:default}
 .ct-ac-list li.ct-ac-empty:hover{background:transparent}
+.ct-ac-grupo{float:right;margin-left:10px;color:var(--ink-soft);font-size:.78em}
+.ct-setor-grupo{display:block;margin-top:3px;color:var(--ink-soft);font-size:.78rem}
 .ct-fiscal{border:1.5px dashed rgba(246,133,31,.55);border-radius:6px;padding:14px 16px;background:rgba(246,133,31,.05)}
 .ct-fiscal .ct-grp-label{color:#a85d13}
 .ct-photo{width:100%;aspect-ratio:4/3;border:1.5px dashed var(--border);border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--ink-soft);background:#fff;flex-direction:column;gap:8px;font-size:.78rem}
@@ -221,11 +266,11 @@ const css = String.raw`
 @media (max-width:920px){
   .ct-grid,.ct-grid.ct-eq{grid-template-columns:1fr}
   .ct-main{border-right:none;border-bottom:1px solid var(--border)}
-  .ct-r3,.ct-r4,.ct-r4-forn{grid-template-columns:1fr 1fr}
+  .ct-r3,.ct-r4,.ct-r4-forn,.ct-r8,.ct-r5,.ct-r6{grid-template-columns:1fr 1fr 1fr 1fr}
   .ct-r-2-1,.ct-r-1-2{grid-template-columns:1fr}
 }
 @media (max-width:560px){
-  .ct-r2,.ct-r3,.ct-r4,.ct-r4-forn{grid-template-columns:1fr}
+  .ct-r2,.ct-r3,.ct-r4,.ct-r4-forn,.ct-r8,.ct-r5,.ct-r6,.ct-r3-forn{grid-template-columns:1fr 1fr}
   .ct-screen{padding:0 12px}
 }
 /* telas de fornecedor e revenda (sub-itens do menu lateral) */
@@ -244,6 +289,7 @@ const css = String.raw`
 .ct-feed.ok{background:rgba(44,156,72,.1);color:#2C9C48}
 .ct-feed.err{background:rgba(224,31,39,.08);color:#E01F27}
 .ct-feed-topo{margin:12px 22px 0}
+.ct-feed-inline{margin:0;padding:5px 10px;white-space:nowrap;flex-shrink:0}
 .ct-pill.bad{background:rgba(224,31,39,.1);color:#E01F27;border-color:transparent}
 .ct-pill.wait{background:rgba(246,133,31,.12);color:#a85d13;border-color:transparent}
 `;
@@ -262,6 +308,20 @@ export type RevendaCad = {
   full_name: string | null;
   status: string;
   created_at: string;
+};
+
+// 0059: conta corporativa (pedido PJ) - gestao aprova com limite e prazo.
+export type CorporativaCad = {
+  id: string;
+  razaoSocial: string;
+  cnpj: string;
+  status: string;
+  limite: number;
+  prazoDias: number;
+  motivo: string | null;
+  criadoEm: string;
+  email: string;
+  telefone: string;
 };
 
 // F8.1: empresa emitente e produto passaram a persistir (antes eram
@@ -296,6 +356,9 @@ export type ProdutoCad = {
   sku: string;
   nome: string;
   categoria: string;
+  // 0043: classificacao interna (nao fiscal) - grupo > subgrupo do catalogo.
+  grupo: string;
+  subgrupo: string;
   ativo: boolean;
   gtin: string;
   ncm: string;
@@ -317,6 +380,7 @@ export type ProdutoCad = {
   // Bloco 2 (0031): campos que antes eram "fantasma" no form - agora gravam.
   fabricante: string;
   observacoes: string;
+  detalhesProduto: string;
   cstPis: string;
   cstCofins: string;
   icmsBasePct: number;
@@ -341,13 +405,36 @@ export type ProdutoCad = {
   masterPeso: number;
   sourceUrl: string;
   hidePriceTable: boolean;
+  emOferta: boolean;
+  emDestaque: boolean;
+  // 0055: ultimo dia como lancamento (AAAA-MM-DD); "" = produto normal.
+  lancamentoAte: string;
+  grupoPai: string | null;
+  cor: string | null;
   lastAdjustedAt: string;
   // 0032: foto do produto (URL servida pelo fornecedor, ex. Reval /imagem/...)
   fotoUrl: string;
+  // 0048: galeria por produto (item_images) - position 0 = capa, 1-4 = secundarias.
+  fotos: { url: string; position: number }[];
   // 0038 (entrega 5 — Catálogo com IA): descrição pública da vitrine.
   // Gerada pela IA mas gravada só após aprovação do dono (salvarProduto).
   descricao: string;
+  // 0044: saldo por local de estoque (loja/deposito/cd) — chave = stock_locations.id.
+  // Cadastro manual; NAO e o ledger de vendas (item_stock/stock_movements, 0007).
+  estoquePorLocal: Record<string, number>;
 };
+
+// 0044: local fisico de estoque (loja/deposito/cd) — vem de stock_locations,
+// ja ordenado por prioridade de consumo (menor primeiro).
+export type LocalEstoqueCad = {
+  id: string;
+  code: string;
+  nome: string;
+  tipo: string;
+};
+
+// 0057: setor (= catalog_items.category) e o grupo da loja a que pertence.
+export type SetorLojaCad = { nome: string; grupo: string };
 
 // Bloco 5 passo 3: cliente vem do banco (customers) em vez de ficha fixa.
 // 0029: ficha completa - contato, endereco e situacao comercial.
@@ -461,20 +548,28 @@ function dataCurta(iso: string): string {
 export function CadastrosTelaUnica({
   fornecedoresReais = [],
   revendas = [],
+  corporativas = [],
   empresa = null,
   produtos = [],
   clientes = [],
+  locaisEstoque = [],
+  setoresLoja = [],
 }: {
   fornecedoresReais?: FornecedorCad[];
   revendas?: RevendaCad[];
+  corporativas?: CorporativaCad[];
   empresa?: EmpresaCad | null;
   produtos?: ProdutoCad[];
   clientes?: ClienteCad[];
+  locaisEstoque?: LocalEstoqueCad[];
+  /** 0057: setor -> grupo da loja (catalog_setores), ja na ordem do menu. */
+  setoresLoja?: SetorLojaCad[];
 }) {
   const params = useSearchParams();
   const telaUrl = params?.get("tela") ?? "cliente";
   const tela: Tela = (TELAS as readonly string[]).includes(telaUrl) ? (telaUrl as Tela) : "cliente";
   const router = useRouter();
+  const marca = useMarca();
   const [salvando, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ tipo: "ok" | "err"; texto: string } | null>(null);
 
@@ -486,29 +581,24 @@ export function CadastrosTelaUnica({
   useEffect(() => {
     setFeedback(null);
     if (tela === "produto") {
-      carregarProduto(produtos.find((x) => x.id === prodId) ?? produtos[0] ?? null);
+      // ?sku= vem do catálogo administrativo e abre direto o produto escolhido
+      const skuUrl = params?.get("sku");
+      const alvo =
+        (skuUrl ? produtos.find((x) => x.sku === skuUrl) : undefined) ??
+        produtos.find((x) => x.id === prodId) ??
+        produtos[0] ??
+        null;
+      if (alvo) setProdId(alvo.id);
+      carregarProduto(alvo);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tela]);
 
-  // Importador por link: atalho interno Ctrl+Shift+[ mostra/esconde o bloco.
-  // Nada na tela menciona o recurso — é ferramenta de quem faz o cadastro.
+  // Importador por link: antes era atalho oculto Ctrl+Shift+[, agora é o
+  // botão visível "Busca web" (entre Incluir e Relatório) que chama
+  // toggleImport() abaixo.
   const [mostrarImport, setMostrarImport] = useState(false);
-  useEffect(() => {
-    const atalhoImport = (e: KeyboardEvent) => {
-      // e.key: "[" com ctrl+shift (mais tolerante a layout/zoom do que e.code);
-      // com Shift a tecla vira "{" em QWERTY, por isso aceitamos as duas.
-      // e.code fica como fallback pra layouts onde e.key vem diferente (ex. ABNT).
-      const teclaOk = e.key === "[" || e.key === "{" || e.code === "BracketLeft";
-      if (e.ctrlKey && e.shiftKey && teclaOk) {
-        e.preventDefault();
-        setMostrarImport((v) => !v);
-      }
-    };
-    window.addEventListener("keydown", atalhoImport);
-    return () => window.removeEventListener("keydown", atalhoImport);
-  }, []);
-  // ao abrir o bloco escondido o cursor ja cai no campo do link (fluxo teclado)
+  // ao abrir o bloco o cursor ja cai no campo do link (fluxo teclado)
   useEffect(() => {
     if (mostrarImport) document.getElementById("ct-prod-link")?.focus();
   }, [mostrarImport]);
@@ -521,6 +611,7 @@ export function CadastrosTelaUnica({
   const [cliId, setCliId] = useState<string | null>(clientes[0]?.id ?? null);
   const [cliBusca, setCliBusca] = useState("");
   const [cliPesquisaAberta, setCliPesquisaAberta] = useState(false);
+  const [cliPos, setCliPos] = useState<{ top: number; left: number; width: number } | null>(null);
   const [formCli, setFormCli] = useState<CliForm>(() => cliDeRegistro(clientes[0] ?? null));
   // "novos no mês" é calculado depois da hidratação: o relógio do servidor não
   // pode entrar no HTML inicial (senão o React reclama de mismatch de hydrate).
@@ -532,27 +623,56 @@ export function CadastrosTelaUnica({
   }, [clientes]);
   const [extra, setExtra] = useState<Record<string, string>>({
     cliente: "obs",
-    produto: "obs",
+    produto: "foto",
     empresa: "danfe",
   });
+  // 0048: galeria de fotos do produto selecionado (item_images) - so leitura
+  // aqui; o vinculo em si e feito por migration/script, nao por esta tela.
+  const [fotosProduto, setFotosProduto] = useState<{ url: string; position: number }[]>([]);
+  const [fotoAtivaPos, setFotoAtivaPos] = useState(0);
   // Setores: a lista DERIVA dos produtos cadastrados (catalog_items.category,
   // page.tsx select) — não existe cadastro separado de setor. O que você digitar
   // aqui novo vai para category no Salvar e o router.refresh() pós-salvamento
   // já devolve a lista com ele.
+  // 0057: a lista tambem traz os setores do mapa da loja (catalog_setores),
+  // mesmo os ainda sem produto; cada setor mostra o grupo do menu da loja.
+  const grupoDoSetor = useMemo(() => new Map(setoresLoja.map((s) => [s.nome, s.grupo])), [setoresLoja]);
   const setores = useMemo(() => {
-    const vistos = new Set<string>();
+    const vistos = new Set<string>(setoresLoja.map((s) => s.nome));
     for (const p of produtos) {
       const c = p.categoria.trim();
       if (c) vistos.add(c);
     }
     return [...vistos].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [produtos, setoresLoja]);
+  // 0043: Grupo - lista fixa (GRUPOS_PRODUTO) + qualquer valor novo que já
+  // tenha sido digitado em produtos cadastrados (mesmo padrão de "setores").
+  const grupos = useMemo(() => {
+    const vistos = new Set<string>(GRUPOS_PRODUTO);
+    for (const p of produtos) {
+      const g = p.grupo.trim();
+      if (g) vistos.add(g);
+    }
+    return [...vistos].sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [produtos]);
   const [fornecedores, setFornecedores] = useState(FORNECEDORES_INICIAIS);
   const [setorQ, setSetorQ] = useState(setores[0] ?? "");
+  const [grupoQ, setGrupoQ] = useState("");
+  const [subgrupoQ, setSubgrupoQ] = useState("");
+  // Subgrupo - sugestoes do grupo escolhido (SUBGRUPOS_POR_GRUPO) + qualquer
+  // valor novo já usado em produtos daquele mesmo grupo.
+  const subgrupos = useMemo(() => {
+    const base = SUBGRUPOS_POR_GRUPO[grupoQ.trim()] ?? [];
+    const vistos = new Set<string>(base);
+    for (const p of produtos) {
+      if (p.grupo.trim() === grupoQ.trim() && p.subgrupo.trim()) vistos.add(p.subgrupo.trim());
+    }
+    return [...vistos].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [produtos, grupoQ]);
   const [skuQ, setSkuQ] = useState(produtos[0]?.sku ?? "");
   const [prodId, setProdId] = useState<string | null>(produtos[0]?.id ?? null);
   const [fornQ, setFornQ] = useState(FORNECEDORES_INICIAIS[0]);
-  const [acAberto, setAcAberto] = useState<null | "setor" | "fornecedor" | "sku">(null);
+  const [acAberto, setAcAberto] = useState<null | "setor" | "grupo" | "subgrupo" | "fornecedor" | "sku">(null);
   // busca de produto no header (nome/gtin/sku, qualquer parte do valor)
   const [buscaQ, setBuscaQ] = useState("");
   const [buscaAberta, setBuscaAberta] = useState(false);
@@ -602,6 +722,68 @@ export function CadastrosTelaUnica({
     const v = lerNum(val("ct-prod-venda"));
     if (c === null || v === null || c <= 0) return;
     setVal("ct-prod-margem", pct(((v - c) / c) * 100));
+  }
+
+  // 0044: total = soma do que foi digitado em cada local (loja/deposito/cd).
+  // So exibicao (readOnly) - quem grava e o salvarProdutoUI, local por local.
+  // "Sugerir compra": local com saldo NO minimo ou abaixo dele acende o alerta
+  // (pedido do dono, 2026-11-08) - usa <= em vez de == pra nao perder o caso
+  // de uma venda que pula direto de 6 pra 3 sem passar pelo minimo exato.
+  function recalcEstoqueTotal() {
+    const min = lerNum(val("ct-prod-min")) ?? 0;
+    const baixos: string[] = [];
+    const soma = locaisEstoque.reduce((acc, loc) => {
+      const n = lerNum(val(`ct-prod-estoque-${loc.id}`));
+      const campo = g<HTMLInputElement>(`ct-prod-estoque-${loc.id}`)?.closest(".ct-field");
+      const baixo = min > 0 && n !== null && n <= min;
+      campo?.classList.toggle("ct-field-alerta", !!baixo);
+      if (baixo) baixos.push(loc.nome);
+      return acc + (n ?? 0);
+    }, 0);
+    setVal("ct-prod-estoque-total", String(soma));
+    const alerta = g<HTMLSpanElement>("ct-prod-estoque-alerta");
+    if (alerta) {
+      if (baixos.length > 0) {
+        alerta.textContent = `\u26a0 Sugerir compra: ${baixos.join(", ")} no m\u00ednimo (${min}) ou abaixo.`;
+        alerta.style.display = "block";
+      } else {
+        alerta.textContent = "";
+        alerta.style.display = "none";
+      }
+    }
+  }
+
+  // sigla curta do local pro rotulo do campo (pedido: CD / DP / LJ)
+  function siglaLocal(loc: LocalEstoqueCad): string {
+    if (loc.code === "cd") return "CD";
+    if (loc.code === "deposito") return "DP";
+    if (loc.code === "loja") return "LJ";
+    return loc.nome.slice(0, 2).toUpperCase();
+  }
+
+  // 0044/F: os 3 GTINs (codigo de barras, embalagem, produto) sao digitados
+  // nos campos de origem (linha 1 e secao Fornecedor e embalagem); a aba
+  // "2. Outros" so EXIBE o espelho (readOnly) - evita digitar o mesmo numero
+  // duas vezes e divergir. gtin_tributavel grava sempre = codigo de barras.
+  function syncGtins() {
+    setVal("ct-prod-gtin-mirror", val("ct-prod-gtin"));
+    setVal("ct-prod-gtin-inner-mirror", val("ct-prod-gtin-inner"));
+    setVal("ct-prod-gtin-master-mirror", val("ct-prod-gtin-master"));
+  }
+
+  // miniatura ao lado do campo "Foto (URL)" - setVal() nao dispara onInput/
+  // onBlur do React, entao quem preenche o campo por script (carregarProduto,
+  // importarProdutoUI) precisa chamar isso manualmente, igual syncGtins().
+  function atualizarFotoPreview() {
+    const img = g<HTMLImageElement>("ct-prod-foto-preview");
+    const url = val("ct-prod-foto").trim();
+    if (!img) return;
+    if (!url) {
+      img.style.display = "none";
+      img.removeAttribute("src");
+      return;
+    }
+    img.src = url;
   }
 
   // navegação por lista (◀◀ ◀ ▶ ▶▶): anda pela ordem alfabética da lista,
@@ -679,7 +861,7 @@ export function CadastrosTelaUnica({
       setFeedback({ tipo: "err", texto: r.erro ?? "Falha ao gerar o relatório." });
       return;
     }
-    const pdf = await gerarRelatorioPdf(r, tipo);
+    const pdf = await gerarRelatorioPdf(r, tipo, marca.nome);
     if (!pdf.ok) {
       setFeedback({ tipo: "err", texto: pdf.erro ?? "Falha ao montar o PDF." });
       return;
@@ -696,6 +878,8 @@ export function CadastrosTelaUnica({
     };
     setVal("ct-prod-descricao", p?.nome ?? "");
     setSetorQ(p?.categoria ?? "");
+    setGrupoQ(p?.grupo ?? "");
+    setSubgrupoQ(p?.subgrupo ?? "");
     setVal("ct-prod-gtin", p?.gtin ?? "");
     setVal("ct-prod-ncm", p?.ncm ?? "");
     setVal("ct-prod-csosn", p?.csosn ?? "");
@@ -711,13 +895,35 @@ export function CadastrosTelaUnica({
     setVal("ct-prod-margem", p ? pct(p.margemPct) : "");
     setVal("ct-prod-venda", p ? brl(p.precoVenda) : "");
     setVal("ct-prod-min", p ? String(p.minStock) : "");
+    // 0044: um input por local de estoque (loja/deposito/cd)
+    locaisEstoque.forEach((loc) => {
+      const qtd = p?.estoquePorLocal?.[loc.id];
+      setVal(`ct-prod-estoque-${loc.id}`, qtd !== undefined ? String(qtd) : "");
+    });
+    recalcEstoqueTotal();
     const inativo = g<HTMLInputElement>("ct-prod-inativo");
     if (inativo) inativo.checked = p ? !p.ativo : false;
+    setVal("ct-prod-grupo-pai", p?.grupoPai ?? "");
+    setVal("ct-prod-cor", p?.cor ?? "");
+    const ofertaEl = g<HTMLInputElement>("ct-prod-oferta");
+    if (ofertaEl) ofertaEl.checked = p?.emOferta ?? false;
+    const destaqueEl = g<HTMLInputElement>("ct-prod-destaque");
+    if (destaqueEl) destaqueEl.checked = p?.emDestaque ?? false;
+    // 0055: lancamento vencido carrega desmarcado e sem data (ja e produto normal).
+    const lancAtivo = ehLancamento(p?.lancamentoAte);
+    const lancEl = g<HTMLInputElement>("ct-prod-lancamento");
+    if (lancEl) lancEl.checked = lancAtivo;
+    setVal("ct-prod-lancamento-ate", lancAtivo ? (p?.lancamentoAte ?? "") : "");
     // Bloco 2 (0031): campos novos que agora gravam de verdade.
     setVal("ct-prod-fabricante", p?.fabricante ?? "");
     setVal("ct-prod-observacoes", p?.observacoes ?? "");
+    setVal("ct-prod-detalhes", p?.detalhesProduto ?? "");
     // 0032: foto do produto (URL do fornecedor)
     setVal("ct-prod-foto", p?.fotoUrl ?? "");
+    atualizarFotoPreview();
+    // 0048: galeria (item_images) - reinicia sempre na capa (position 0)
+    setFotosProduto(p?.fotos ?? []);
+    setFotoAtivaPos(0);
     // 0038 (entrega 5): descrição pública da vitrine (IA gera, dono aprova)
     setVal("ct-prod-descricao-vitrine", p?.descricao ?? "");
     setVal("ct-prod-cstpis", p?.cstPis ?? "");
@@ -725,7 +931,6 @@ export function CadastrosTelaUnica({
     setVal("ct-prod-icmsbase", p ? pct(p.icmsBasePct) : "100,00%");
     setVal("ct-prod-cstibscbs", p?.cstIbsCbs ?? "");
     setVal("ct-prod-cclasstrib", p?.cclassTrib ?? "");
-    setVal("ct-prod-gtintrib", p?.gtinTributavel ?? "");
     // ficha do fornecedor + embalagem
     setVal("ct-prod-forn-nome", p?.fornecedorNome ?? "");
     setVal("ct-prod-forn-sku", p?.supplierSku ?? "");
@@ -734,6 +939,7 @@ export function CadastrosTelaUnica({
     setVal("ct-prod-master-qty", p && p.masterQty ? String(p.masterQty) : "");
     setVal("ct-prod-gtin-inner", p?.gtinInner ?? "");
     setVal("ct-prod-gtin-master", p?.gtinMaster ?? "");
+    syncGtins();
     setVal("ct-prod-emb-comp", p && p.embComprimento ? String(p.embComprimento).replace(".", ",") : "");
     setVal("ct-prod-emb-alt", p && p.embAltura ? String(p.embAltura).replace(".", ",") : "");
     setVal("ct-prod-emb-larg", p && p.embLargura ? String(p.embLargura).replace(".", ",") : "");
@@ -754,6 +960,8 @@ export function CadastrosTelaUnica({
       sku: skuQ.trim(),
       nome: val("ct-prod-descricao").trim(),
       categoria: setorQ.trim(),
+      grupo: grupoQ.trim(),
+      subgrupo: subgrupoQ.trim(),
       ativo: !(g<HTMLInputElement>("ct-prod-inativo")?.checked ?? false),
       gtin: val("ct-prod-gtin"),
       ncm: val("ct-prod-ncm"),
@@ -768,16 +976,20 @@ export function CadastrosTelaUnica({
       precoCusto: val("ct-prod-custo"),
       precoVenda: val("ct-prod-venda"),
       minStock: val("ct-prod-min"),
+      estoquePorLocal: Object.fromEntries(
+        locaisEstoque.map((loc) => [loc.id, val(`ct-prod-estoque-${loc.id}`)])
+      ),
       margemPct: val("ct-prod-margem"),
       // Bloco 2 (0031)
       fabricante: val("ct-prod-fabricante"),
       observacoes: val("ct-prod-observacoes"),
+      detalhesProduto: val("ct-prod-detalhes"),
       cstPis: val("ct-prod-cstpis"),
       cstCofins: val("ct-prod-cstcofins"),
       icmsBasePct: val("ct-prod-icmsbase"),
       cstIbsCbs: val("ct-prod-cstibscbs"),
       cclassTrib: val("ct-prod-cclasstrib"),
-      gtinTributavel: val("ct-prod-gtintrib"),
+      gtinTributavel: val("ct-prod-gtin"),
       fornecedorNome: val("ct-prod-forn-nome"),
       supplierSku: val("ct-prod-forn-sku"),
       refFabricante: val("ct-prod-forn-ref"),
@@ -795,6 +1007,13 @@ export function CadastrosTelaUnica({
       masterPeso: val("ct-prod-mst-peso"),
       sourceUrl: val("ct-prod-link"),
       hidePriceTable: g<HTMLInputElement>("ct-prod-oculta-preco")?.checked ?? false,
+      grupoPai: val("ct-prod-grupo-pai"),
+      cor: val("ct-prod-cor"),
+      emOferta: g<HTMLInputElement>("ct-prod-oferta")?.checked ?? false,
+      emDestaque: g<HTMLInputElement>("ct-prod-destaque")?.checked ?? false,
+      lancamentoAte: g<HTMLInputElement>("ct-prod-lancamento")?.checked
+        ? val("ct-prod-lancamento-ate") || lancamentoPadrao()
+        : "",
       lastAdjustedAt: val("ct-prod-reajuste"),
       fotoUrl: val("ct-prod-foto"),
       descricaoVitrine: val("ct-prod-descricao-vitrine"),
@@ -844,8 +1063,9 @@ export function CadastrosTelaUnica({
       if (origemSel) origemSel.value = pr.origem;
       setVal("ct-prod-pesobruto", pr.pesoBruto ? pr.pesoBruto : "");
       setVal("ct-prod-fabricante", pr.fabricante);
-      setVal("ct-prod-observacoes", pr.observacoes);
+      setVal("ct-prod-detalhes", pr.detalhesProduto);
       setVal("ct-prod-foto", pr.fotoUrl);
+      atualizarFotoPreview();
       setVal("ct-prod-forn-nome", pr.fornecedorNome);
       setVal("ct-prod-forn-sku", pr.supplierSku);
       setVal("ct-prod-forn-ref", pr.refFabricante);
@@ -853,6 +1073,7 @@ export function CadastrosTelaUnica({
       setVal("ct-prod-master-qty", pr.masterQty);
       setVal("ct-prod-gtin-inner", pr.gtinInner);
       setVal("ct-prod-gtin-master", pr.gtinMaster);
+      syncGtins();
       setVal("ct-prod-emb-comp", pr.embComprimento);
       setVal("ct-prod-emb-alt", pr.embAltura);
       setVal("ct-prod-emb-larg", pr.embLargura);
@@ -977,10 +1198,62 @@ export function CadastrosTelaUnica({
     field.classList.remove("ct-doc-ok", "ct-doc-warn");
     const codigo = e.target.value;
     if (!codigo || (codigo.length !== 13 && codigo.length !== 14)) return;
+
+    // Pedido do dono (2026-11-09): se o produto nao tiver GTIN de embalagem
+    // nem GTIN de produto (DUN-14) proprios, usa o MESMO codigo de barras nos
+    // tres campos - tanto no cadastro quanto no espelho da aba "2. Outros".
+    // So preenche o que estiver VAZIO (nao sobrescreve codigo ja digitado).
+    const embInput = document.getElementById("ct-prod-gtin-inner") as HTMLInputElement | null;
+    const mstInput = document.getElementById("ct-prod-gtin-master") as HTMLInputElement | null;
+    // 19/11/2026: tambem reescreve quando o valor ainda e a copia automatica
+    // anterior - senao corrigir um GTIN errado deixava o errado na embalagem.
+    for (const el of [embInput, mstInput]) {
+      if (!el) continue;
+      const atual = el.value.trim();
+      if (!atual || atual === el.dataset.auto) {
+        el.value = codigo;
+        el.dataset.auto = codigo;
+      }
+    }
+    syncGtins();
+
     const achou = GTIN_DB[codigo];
     if (!achou) {
       field.classList.add("ct-doc-warn");
       if (msg) msg.textContent = "Não encontrado na base — preencha manualmente.";
+
+      // Fiscal e do REGIME TRIBUTARIO da loja, nao do GTIN - nenhuma base
+      // externa acerta isso. Preenche com o padrao fixo (decisao do dono,
+      // 2026-11-09), so se o campo ainda estiver vazio.
+      const fiscalDefault = (id: string, valor: string) => {
+        const el = document.getElementById(id) as HTMLInputElement | null;
+        if (el && !el.value.trim()) el.value = valor;
+      };
+      fiscalDefault("ct-prod-icms", "18,00%");
+      fiscalDefault("ct-prod-csosn", "102");
+      fiscalDefault("ct-prod-cstpis", "49");
+      fiscalDefault("ct-prod-cstcofins", "49");
+
+      // NCM/descricao: encaixe pronto pra busca externa (decisao do dono,
+      // 2026-11-09 - so preparar, sem provedor escolhido ainda). Hoje a
+      // action so devolve "nao configurada"; quando escolher o provedor,
+      // isto aqui passa a preencher sozinho sem precisar mexer no form.
+      void buscarGtinExterno(codigo).then((r) => {
+        if (!field.isConnected) return; // trocou de produto antes de responder
+        if (r.ok) {
+          const preencherExt = (id: string, valor: string) => {
+            const el = document.getElementById(id) as HTMLInputElement | null;
+            if (el && !el.value.trim()) el.value = valor;
+          };
+          if (r.descricao) preencherExt("ct-prod-descricao", r.descricao);
+          if (r.ncm) preencherExt("ct-prod-ncm", r.ncm);
+          field.classList.remove("ct-doc-warn");
+          field.classList.add("ct-doc-ok");
+          if (msg) msg.textContent = `NCM/descrição preenchidos por ${r.fonte} — confira antes de salvar.`;
+        } else if (msg) {
+          msg.textContent = `Não encontrado na base. ICMS/CSOSN/CST PIS-Cofins com o padrão da loja — NCM/descrição: ${r.erro}`;
+        }
+      });
       return;
     }
     const preencher = (id: string, valor: string) => {
@@ -1088,6 +1361,15 @@ export function CadastrosTelaUnica({
     setCliBusca("");
     setCliPesquisaAberta(false);
     setFeedback(null);
+  }
+
+  // anda pela lista em ordem alfabética (mesma ideia do navegarProduto)
+  function navegarCliente(passo: number) {
+    if (clientes.length === 0) return;
+    const ordem = [...clientes].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    const atual = ordem.findIndex((c) => c.id === cliId);
+    const i = Math.min(ordem.length - 1, Math.max(0, (atual < 0 ? 0 : atual) + passo));
+    selecionarCliente(ordem[i]);
   }
 
   function pesquisarCliente() {
@@ -1199,7 +1481,54 @@ export function CadastrosTelaUnica({
     <div className="ct-screen">
       <div className="ct-window">
         <div className="ct-header">
-          <div className="ct-h-title"><span className="eyebrow">Nuvem de Papel · Cliente</span><h1>Cadastro de cliente</h1></div>
+          <div className="ct-h-title"><span className="eyebrow">{marca.nome} · Cliente</span><h1>Cadastro de cliente</h1></div>
+          {/* barra de busca igual ao cadastro de produto (19/11/2026) */}
+          <span className="ct-busca">
+            <input
+              id="ct-cli-busca"
+              type="search"
+              aria-label="Localizar cliente"
+              placeholder="Buscar por nome, e-mail ou CPF/CNPJ"
+              autoComplete="off"
+              value={cliBusca}
+              onChange={(e) => {
+                setCliBusca(e.target.value);
+                setCliPesquisaAberta(true);
+                const r = e.currentTarget.getBoundingClientRect();
+                setCliPos({ top: r.bottom + 4, left: r.left, width: r.width });
+              }}
+              onFocus={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                setCliPos({ top: r.bottom + 4, left: r.left, width: r.width });
+                setCliPesquisaAberta(true);
+              }}
+              onBlur={() => window.setTimeout(() => setCliPesquisaAberta(false), 160)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && cliAchados[0]) {
+                  e.preventDefault();
+                  selecionarCliente(cliAchados[0]);
+                }
+                if (e.key === "Escape") { setCliBusca(""); setCliPesquisaAberta(false); }
+              }}
+            />
+            {cliPesquisaAberta && cliPos && (
+              <span className="ct-drop" style={{ top: cliPos.top, left: cliPos.left, width: Math.max(cliPos.width, 300) }}>
+                {cliAchados.length === 0 && <span className="ct-drop-vazio">Nenhum cliente encontrado.</span>}
+                {cliAchados.map((c) => (
+                  <button key={c.id} type="button" onMouseDown={(e) => { e.preventDefault(); selecionarCliente(c); }}>
+                    {c.nome}
+                    <span className="ct-drop-sub">{c.email}</span>
+                  </button>
+                ))}
+              </span>
+            )}
+          </span>
+          <span className="ct-nav-prod">
+            <button className="ct-act" title="Primeiro cliente" aria-label="Primeiro cliente" onClick={() => navegarCliente(-clientes.length)} disabled={clientes.length === 0}>{iconePrimeiro}</button>
+            <button className="ct-act" title="Cliente anterior" aria-label="Cliente anterior" onClick={() => navegarCliente(-1)} disabled={clientes.length === 0}>{iconeAnterior}</button>
+            <button className="ct-act" title="Próximo cliente" aria-label="Próximo cliente" onClick={() => navegarCliente(1)} disabled={clientes.length === 0}>{iconeProximo}</button>
+            <button className="ct-act" title="Último cliente" aria-label="Último cliente" onClick={() => navegarCliente(clientes.length)} disabled={clientes.length === 0}>{iconeUltimo}</button>
+          </span>
           <button className="ct-act primary" onClick={() => setModal("cliente")}>{iconePlus}Incluir</button>
           <button className="ct-act danger" aria-label="Apagar cliente" disabled={salvando || !cliId} onClick={apagarClienteUI}>{iconeLixeira}Apagar</button>
           <button className="ct-act" aria-label="Pesquisar cliente" onClick={pesquisarCliente}>{iconeLupa}Pesquisar</button>
@@ -1220,36 +1549,6 @@ export function CadastrosTelaUnica({
               <div className="inat"><span className="k">Com pedidos</span><b aria-label="Clientes com pedidos">{cliComPedido}</b></div>
               <div className="ativ"><span className="k">Ativos</span><b aria-label="Clientes ativos">{cliAtivos}</b></div>
               <div className="inat"><span className="k">Inativos</span><b aria-label="Clientes inativos">{clientes.length - cliAtivos}</b></div>
-            </div>
-
-            <div className="ct-grp">
-              <div className="ct-field ct-ac">
-                <label>Localizar cliente</label>
-                <input
-                  id="ct-cli-busca"
-                  aria-label="Localizar cliente"
-                  placeholder="nome, e-mail ou CPF/CNPJ"
-                  value={cliBusca}
-                  onChange={(e) => {
-                    setCliBusca(e.target.value);
-                    setCliPesquisaAberta(true);
-                  }}
-                  onFocus={() => setCliPesquisaAberta(true)}
-                  onBlur={() => window.setTimeout(() => setCliPesquisaAberta(false), 160)}
-                />
-                <ul className={`ct-ac-list${cliAchados.length ? " on" : ""}`}>
-                  {cliAchados.length === 0 ? (
-                    <li className="ct-ac-empty">Nenhum cliente encontrado.</li>
-                  ) : (
-                    cliAchados.map((c) => (
-                      <li key={c.id} onMouseDown={() => selecionarCliente(c)}>
-                        {c.nome}
-                        <span style={{ color: "var(--ink-soft)" }}> · {c.email}</span>
-                      </li>
-                    ))
-                  )}
-                </ul>
-              </div>
             </div>
 
             <div className="ct-grp">
@@ -1400,7 +1699,7 @@ export function CadastrosTelaUnica({
     <div className="ct-screen">
       <div className="ct-window">
         <div className="ct-header">
-          <div className="ct-h-title"><span className="eyebrow">Nuvem de Papel · Catálogo</span><h1>Cadastro de produto</h1></div>
+          <div className="ct-h-title"><span className="eyebrow">{marca.nome} · Catálogo</span><h1>Cadastro de produto</h1></div>
           {/* busca: nome (qualquer parte), código de barras ou código interno */}
           <span className="ct-busca">
             <input
@@ -1446,6 +1745,7 @@ export function CadastrosTelaUnica({
             {iconeCheck}{salvando ? "Salvando..." : "Salvar"}
           </button>
           <button className="ct-act" onClick={() => carregarProduto(null)}>{iconePlus}Incluir</button>
+          <button className="ct-act" onClick={() => setMostrarImport((v) => !v)} aria-pressed={mostrarImport}>{iconeLupa}Busca web</button>
           <button
             id="ct-btn-relatorio"
             className="ct-act"
@@ -1465,30 +1765,39 @@ export function CadastrosTelaUnica({
               ))}
             </span>
           )}
+          {/* feedback (ex.: "Relatório entradas baixado em PDF.") ao lado do botão
+              Relatório, em vez de empurrar a linha do Código de barras pra baixo */}
+          {feedback && <span className={`ct-feed ct-feed-inline ${feedback.tipo}`} role="status">{feedback.texto}</span>}
           <span className="ct-spacer" />
           <span className="ct-pill strong">{produtos.length} produtos</span>
         </div>
 
-        {avisoTopo}
-
         <div className="ct-grid">
           <div className="ct-main">
             <div className="ct-grp">
-              {/* importador: só aparece com o atalho Ctrl+Shift+[ */}
+              {/* importador: só aparece com o botão "Busca web" */}
               {mostrarImport && (
                 <div className="ct-row ct-r2">
                   <div className="ct-field" style={{ gridColumn: "span 2" }}>
-                    <label>Importar do fornecedor <span className="ct-hint">cola o link e preenche tudo</span></label>
+                    <label>Busca web <span className="ct-hint">cola o link do produto em qualquer site (Reval traz mais campos)</span></label>
                     <div style={{ display: "flex", gap: 6 }}>
-                      <input id="ct-prod-link" placeholder="https://...reval.net/produto/..." style={{ flex: 1 }} />
+                      <input id="ct-prod-link" placeholder="https://... (link do produto)" style={{ flex: 1 }} />
                       <button className="ct-act" onClick={importarProdutoUI} disabled={salvando} style={{ whiteSpace: "nowrap" }}>{iconeFoto}Importar</button>
                     </div>
                   </div>
                 </div>
               )}
-              <div className="ct-row" style={{ gridTemplateColumns: "1.1fr 2fr 1.1fr" }}>
-                <div className="ct-field"><label>Código de barras (GTIN)</label><input id="ct-prod-gtin" defaultValue="7898943477996" maxLength={14} onChange={(e) => (e.target.value = somenteDigitos(e.target.value, 14))} onBlur={onGtin} /><div className="ct-doc-msg" /></div>
+              <div className="ct-row" style={{ gridTemplateColumns: "0.8fr 2.3fr 0.25fr 0.55fr" }}>
+                <div className="ct-field"><label>Código de barras (GTIN)</label><input id="ct-prod-gtin" defaultValue="7898943477996" maxLength={14} onChange={(e) => (e.target.value = somenteDigitos(e.target.value, 14))} onInput={syncGtins} onBlur={onGtin} /><div className="ct-doc-msg" /></div>
                 <div className="ct-field"><label>Descrição do produto<span className="ct-req">*</span></label><input id="ct-prod-descricao" placeholder="Nome do produto" /></div>
+                <div className="ct-field">
+                  <label>Unidade</label>
+                  <select id="ct-prod-unit" defaultValue="UN">
+                    {["UN", "PC", "CX", "RL", "KG", "FD", "KIT"].map((u) => (
+                      <option key={u} value={u}>{u}</option>
+                    ))}
+                  </select>
+                </div>
                 <div className="ct-field ct-ac">
                   <label>Código interno</label>
                   <input
@@ -1508,7 +1817,7 @@ export function CadastrosTelaUnica({
                   </ul>
                 </div>
               </div>
-              <div className="ct-row ct-r4-forn">
+              <div className="ct-row ct-r3-forn">
                 <div className="ct-field ct-ac">
                   <label>Setor</label>
                   <input
@@ -1521,14 +1830,22 @@ export function CadastrosTelaUnica({
                   <ul className={`ct-ac-list${acAberto === "setor" ? " on" : ""}`}>
                     {filtrar(setores, setorQ).length === 0 && <li className="ct-ac-empty">Nenhum cadastrado ainda</li>}
                     {filtrar(setores, setorQ).map((v) => (
-                      <li key={v} onMouseDown={() => { setSetorQ(v); setAcAberto(null); }}>{v}</li>
+                      <li key={v} onMouseDown={() => { setSetorQ(v); setAcAberto(null); }}>
+                        {v}
+                        <span className="ct-ac-grupo">{grupoDoSetor.get(v) ?? "Sem grupo"}</span>
+                      </li>
                     ))}
                     {setorQ.trim() && !setores.some((v) => v.toLowerCase() === setorQ.trim().toLowerCase()) && (
                       <li className="ct-ac-new">
-                        <span className="ct-ac-empty">Setor novo — grave o produto e ele entra na lista</span>
+                        <span className="ct-ac-empty">Setor novo — grave o produto e ele entra na lista (sem grupo na loja até ser mapeado)</span>
                       </li>
                     )}
                   </ul>
+                  {setorQ.trim() && (
+                    <small className="ct-setor-grupo" data-testid="setor-grupo">
+                      Grupo na loja: {grupoDoSetor.get(setorQ.trim()) ?? "Sem grupo — não aparece no menu da loja"}
+                    </small>
+                  )}
                 </div>
                 <div className="ct-field ct-ac">
                   <label>Fornecedor/Cadastrar</label>
@@ -1552,13 +1869,49 @@ export function CadastrosTelaUnica({
                   </ul>
                 </div>
                 <div className="ct-field"><label>Fabricante</label><input id="ct-prod-fabricante" placeholder="Ex.: Tilibra" /></div>
-                <div className="ct-field">
-                  <label>Unidade</label>
-                  <select id="ct-prod-unit" defaultValue="UN">
-                    {["UN", "PC", "CX", "RL", "KG", "FD", "KIT"].map((u) => (
-                      <option key={u} value={u}>{u}</option>
+              </div>
+              <div className="ct-row ct-r2">
+                <div className="ct-field ct-ac">
+                  <label>Grupo interno</label>
+                  <input
+                    autoComplete="off"
+                    value={grupoQ}
+                    onChange={(e) => { setGrupoQ(e.target.value); setSubgrupoQ(""); setAcAberto("grupo"); }}
+                    onFocus={() => setAcAberto("grupo")}
+                    onBlur={() => setTimeout(() => setAcAberto(null), 150)}
+                  />
+                  <ul className={`ct-ac-list${acAberto === "grupo" ? " on" : ""}`}>
+                    {filtrar(grupos, grupoQ).length === 0 && <li className="ct-ac-empty">Nenhum cadastrado ainda</li>}
+                    {filtrar(grupos, grupoQ).map((v) => (
+                      <li key={v} onMouseDown={() => { setGrupoQ(v); setSubgrupoQ(""); setAcAberto(null); }}>{v}</li>
                     ))}
-                  </select>
+                    {grupoQ.trim() && !grupos.some((v) => v.toLowerCase() === grupoQ.trim().toLowerCase()) && (
+                      <li className="ct-ac-new">
+                        <span className="ct-ac-empty">Grupo novo — grave o produto e ele entra na lista</span>
+                      </li>
+                    )}
+                  </ul>
+                </div>
+                <div className="ct-field ct-ac">
+                  <label>Subgrupo interno</label>
+                  <input
+                    autoComplete="off"
+                    value={subgrupoQ}
+                    onChange={(e) => { setSubgrupoQ(e.target.value); setAcAberto("subgrupo"); }}
+                    onFocus={() => setAcAberto("subgrupo")}
+                    onBlur={() => setTimeout(() => setAcAberto(null), 150)}
+                  />
+                  <ul className={`ct-ac-list${acAberto === "subgrupo" ? " on" : ""}`}>
+                    {filtrar(subgrupos, subgrupoQ).length === 0 && <li className="ct-ac-empty">Nenhum cadastrado ainda</li>}
+                    {filtrar(subgrupos, subgrupoQ).map((v) => (
+                      <li key={v} onMouseDown={() => { setSubgrupoQ(v); setAcAberto(null); }}>{v}</li>
+                    ))}
+                    {subgrupoQ.trim() && !subgrupos.some((v) => v.toLowerCase() === subgrupoQ.trim().toLowerCase()) && (
+                      <li className="ct-ac-new">
+                        <span className="ct-ac-empty">Subgrupo novo — grave o produto e ele entra na lista</span>
+                      </li>
+                    )}
+                  </ul>
                 </div>
               </div>
             </div>
@@ -1570,25 +1923,22 @@ export function CadastrosTelaUnica({
                 <div className="ct-field"><label>Código do fornecedor</label><input id="ct-prod-forn-sku" placeholder="114148" /></div>
                 <div className="ct-field"><label>Ref. fabricante</label><input id="ct-prod-forn-ref" placeholder="354945" /></div>
               </div>
-              <div className="ct-row ct-r3">
-                <div className="ct-field"><label>Qtd. por embalagem</label><input id="ct-prod-pack-qty" placeholder="4" /></div>
-                <div className="ct-field"><label>Qtd. por master</label><input id="ct-prod-master-qty" placeholder="5" /></div>
-                <div className="ct-field"><label>GTIN da embalagem (inner)</label><input id="ct-prod-gtin-inner" placeholder="7891027019150" maxLength={14} /></div>
+              <div className="ct-row ct-r4">
+                <div className="ct-field"><label>Qtd. embalagem</label><input id="ct-prod-pack-qty" placeholder="4" /></div>
+                <div className="ct-field"><label>Qtd. produto</label><input id="ct-prod-master-qty" placeholder="5" /></div>
+                <div className="ct-field"><label>GTIN da embalagem (inner)</label><input id="ct-prod-gtin-inner" placeholder="7891027019150" maxLength={14} onInput={syncGtins} /></div>
+                <div className="ct-field"><label>GTIN produto (DUN-14)</label><input id="ct-prod-gtin-master" placeholder="17891027354944" maxLength={14} onInput={syncGtins} /></div>
               </div>
-              <div className="ct-row ct-r3">
-                <div className="ct-field"><label>GTIN master (DUN-14)</label><input id="ct-prod-gtin-master" placeholder="17891027354944" maxLength={14} /></div>
-                <div className="ct-field"><label>Peso embalagem (kg)</label><input id="ct-prod-emb-peso" placeholder="1,390" /></div>
-                <div className="ct-field"><label>Peso master (kg)</label><input id="ct-prod-mst-peso" placeholder="7,220" /></div>
-              </div>
-              <div className="ct-row ct-r3">
-                <div className="ct-field"><label>Comp. emb. (cm)</label><input id="ct-prod-emb-comp" placeholder="21,5" /></div>
-                <div className="ct-field"><label>Alt. emb. (cm)</label><input id="ct-prod-emb-alt" placeholder="6,5" /></div>
-                <div className="ct-field"><label>Larg. emb. (cm)</label><input id="ct-prod-emb-larg" placeholder="15,5" /></div>
-              </div>
-              <div className="ct-row ct-r3">
-                <div className="ct-field"><label>Comp. master (cm)</label><input id="ct-prod-mst-comp" placeholder="36" /></div>
-                <div className="ct-field"><label>Alt. master (cm)</label><input id="ct-prod-mst-alt" placeholder="22,5" /></div>
-                <div className="ct-field"><label>Larg. master (cm)</label><input id="ct-prod-mst-larg" placeholder="16,5" /></div>
+              <p className="ct-grp-label ct-grp-label-sub">Pesos (kg) e medidas (cm)</p>
+              <div className="ct-row ct-r8">
+                <div className="ct-field"><label>Alt. emb.</label><input id="ct-prod-emb-alt" placeholder="6,5" /></div>
+                <div className="ct-field"><label>Larg. emb.</label><input id="ct-prod-emb-larg" placeholder="15,5" /></div>
+                <div className="ct-field"><label>Comp. emb.</label><input id="ct-prod-emb-comp" placeholder="21,5" /></div>
+                <div className="ct-field"><label>Peso emb.</label><input id="ct-prod-emb-peso" placeholder="1,390" /></div>
+                <div className="ct-field"><label>Comp. produto</label><input id="ct-prod-mst-comp" placeholder="36" /></div>
+                <div className="ct-field"><label>Alt. produto</label><input id="ct-prod-mst-alt" placeholder="22,5" /></div>
+                <div className="ct-field"><label>Larg. produto</label><input id="ct-prod-mst-larg" placeholder="16,5" /></div>
+                <div className="ct-field"><label>Peso produto</label><input id="ct-prod-mst-peso" placeholder="7,220" /></div>
               </div>
             </div>
 
@@ -1600,27 +1950,76 @@ export function CadastrosTelaUnica({
                 <div className="ct-field"><label>Custo Médio <span className="ct-hint">compras</span></label><input id="ct-prod-custo-medio" readOnly disabled placeholder="R$ 0,00" style={{ opacity: 0.7 }} /></div>
                 <div className="ct-field"><label>Preço de venda<span className="ct-req">*</span></label><input id="ct-prod-venda" placeholder="R$ 0,00" onInput={recalcMargem} onBlur={recalcMargem} /></div>
               </div>
-              <div className="ct-row ct-r3">
-                <div className="ct-field"><label>Qtd. mínima</label><input id="ct-prod-min" defaultValue="0" /></div>
-                <div className="ct-field"><label>Qtd. atual em estoque</label><input disabled placeholder="controlada em Logística" style={{ opacity: 0.7 }} /></div>
-                <div className="ct-field"><label>Data último reajuste</label><input id="ct-prod-reajuste" type="date" /></div>
+              <p className="ct-grp-label ct-grp-label-sub">Estoque por local <span className="ct-hint">CD / depósito / loja — soma vira o estoque total</span></p>
+              <div className="ct-row ct-r6">
+                {locaisEstoque.map((loc) => (
+                  <div className="ct-field" key={loc.id}>
+                    <label>{siglaLocal(loc)}</label>
+                    <input
+                      id={`ct-prod-estoque-${loc.id}`}
+                      placeholder="0"
+                      onInput={recalcEstoqueTotal}
+                      onBlur={recalcEstoqueTotal}
+                    />
+                  </div>
+                ))}
+                <div className="ct-field"><label>Qtd. Mínima</label><input id="ct-prod-min" defaultValue="0" onInput={recalcEstoqueTotal} onBlur={recalcEstoqueTotal} /></div>
+                <div className="ct-field"><label>Estoque Tot. <span className="ct-hint">soma</span></label><input id="ct-prod-estoque-total" readOnly disabled placeholder="0" style={{ opacity: 0.7 }} /></div>
+                <div className="ct-field"><label>Último Reajuste</label><input id="ct-prod-reajuste" type="date" /></div>
               </div>
+              <span id="ct-prod-estoque-alerta" className="ct-alerta-compra" style={{ display: "none" }} />
             </div>
 
             <div className="ct-row ct-r2">
+              <div className="ct-field"><label>Grade <span className="ct-hint">código do principal; vazio = produto único</span></label><input id="ct-prod-grupo-pai" placeholder="ex.: BLT38" /></div>
+              <div className="ct-field"><label>Cor / modelo <span className="ct-hint">rótulo no seletor da página</span></label><input id="ct-prod-cor" placeholder="ex.: Modelo 2" /></div>
+            </div>
+            <div className="ct-row ct-r2" style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap" }}>
               <label className="ct-checkline"><input type="checkbox" id="ct-prod-oculta-preco" />Não imprimir na tabela de preços</label>
               <label className="ct-checkline"><input type="checkbox" id="ct-prod-inativo" />Inativo</label>
+              <div style={{ display: "flex", gap: 18, marginLeft: "auto" }}>
+                <label className="ct-checkline"><input type="checkbox" id="ct-prod-oferta" />Oferta</label>
+                <label className="ct-checkline"><input type="checkbox" id="ct-prod-destaque" />Destaque</label>
+                <span style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                <label className="ct-checkline">
+                  <input
+                    type="checkbox"
+                    id="ct-prod-lancamento"
+                    onChange={(e) => {
+                      // Marcar sugere hoje + 30 dias (editavel); desmarcar limpa a data.
+                      const ate = document.getElementById("ct-prod-lancamento-ate") as HTMLInputElement | null;
+                      if (!ate) return;
+                      if (e.currentTarget.checked) {
+                        if (!ate.value) ate.value = lancamentoPadrao();
+                      } else {
+                        ate.value = "";
+                      }
+                    }}
+                  />
+                  Lançamento até
+                </label>
+                  <input
+                    id="ct-prod-lancamento-ate"
+                    type="date"
+                    aria-label="Lançamento até"
+                    title={`Fica como Novo até esta data e depois vira produto normal sozinho (padrão: ${PRAZO_LANCAMENTO_DIAS} dias)`}
+                    onChange={(e) => {
+                      const chk = document.getElementById("ct-prod-lancamento") as HTMLInputElement | null;
+                      if (chk) chk.checked = !!e.currentTarget.value;
+                    }}
+                    style={{ padding: "4px 6px", borderRadius: 6, border: "1.5px solid var(--navy)", fontSize: ".82rem", fontFamily: "inherit" }}
+                  />
+                </span>
+              </div>
             </div>
           </div>
 
           <div className="ct-side">
             <div className="ct-fiscal">
               <p className="ct-grp-label">Emissão de NF-e / NFC-e / CF-e</p>
-              <div className="ct-row ct-r2">
+              <div className="ct-row ct-r4">
                 <div className="ct-field"><label>NCM</label><input id="ct-prod-ncm" defaultValue="48201000" /></div>
                 <div className="ct-field"><label>CSOSN</label><input id="ct-prod-csosn" defaultValue="102" /></div>
-              </div>
-              <div className="ct-row ct-r2">
                 <div className="ct-field"><label>CEST <span className="ct-hint">opcional</span></label><input id="ct-prod-cest" placeholder="0000000" /></div>
                 <div className="ct-field">
                   <label>Origem</label>
@@ -1636,11 +2035,9 @@ export function CadastrosTelaUnica({
                   </select>
                 </div>
               </div>
-              <div className="ct-row ct-r2">
+              <div className="ct-row ct-r5">
                 <div className="ct-field"><label>ICMS interno</label><input id="ct-prod-icms" defaultValue="18,00%" /></div>
                 <div className="ct-field"><label>Base de cálculo</label><input id="ct-prod-icmsbase" defaultValue="100,00%" /></div>
-              </div>
-              <div className="ct-row ct-r3">
                 <div className="ct-field"><label>IPI</label><input id="ct-prod-ipi" defaultValue="0,00%" /></div>
                 <div className="ct-field"><label>CST PIS</label><input id="ct-prod-cstpis" placeholder="49" maxLength={2} /></div>
                 <div className="ct-field"><label>CST Cofins</label><input id="ct-prod-cstcofins" placeholder="49" maxLength={2} /></div>
@@ -1657,12 +2054,60 @@ export function CadastrosTelaUnica({
 
             <div className="ct-side-tabs" style={{ marginTop: 14 }}>
               <div className="ct-extra-tabs">
-                <button className={`ct-extra-tab${extra.produto === "obs" ? " on" : ""}`} onClick={() => mostrarExtra("produto", "obs")}>1. Observações</button>
-                <button className={`ct-extra-tab${extra.produto === "outros" ? " on" : ""}`} onClick={() => mostrarExtra("produto", "outros")}>2. Outros</button>
-                <button className={`ct-extra-tab${extra.produto === "desc" ? " on" : ""}`} onClick={() => mostrarExtra("produto", "desc")}>3. Descrição (IA)</button>
+                <button className={`ct-extra-tab${extra.produto === "foto" ? " on" : ""}`} onClick={() => mostrarExtra("produto", "foto")}>1. Foto</button>
+                <button className={`ct-extra-tab${extra.produto === "obs" ? " on" : ""}`} onClick={() => mostrarExtra("produto", "obs")}>2. Observações</button>
+                <button className={`ct-extra-tab${extra.produto === "outros" ? " on" : ""}`} onClick={() => mostrarExtra("produto", "outros")}>3. Outros</button>
+                <button className={`ct-extra-tab${extra.produto === "detalhes" ? " on" : ""}`} onClick={() => mostrarExtra("produto", "detalhes")}>4. Descrição Produto</button>
+                <button className={`ct-extra-tab${extra.produto === "desc" ? " on" : ""}`} onClick={() => mostrarExtra("produto", "desc")}>5. Descrição IA</button>
               </div>
               <div className={`ct-extra-panel${extra.produto === "obs" ? " on" : ""}`}>
-                <div className="ct-field"><textarea id="ct-prod-observacoes" placeholder="Detalhes do produto / observações internas..." /></div>
+                <div className="ct-field"><textarea id="ct-prod-observacoes" placeholder="Observações internas..." /></div>
+              </div>
+              <div className={`ct-extra-panel${extra.produto === "foto" ? " on" : ""}`}>
+                {fotosProduto.length === 0 ? (
+                  <div className="ct-status"><span>Nenhuma foto vinculada ainda para este produto.</span></div>
+                ) : (
+                  <>
+                    <img
+                      src={(fotosProduto.find((f) => f.position === fotoAtivaPos) ?? fotosProduto[0]).url}
+                      alt=""
+                      style={{ width: 220, height: 220, objectFit: "contain", borderRadius: 8, border: "1px solid var(--ct-border, #ddd)", background: "#fff" }}
+                    />
+                    {fotosProduto.length > 1 && (
+                      <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
+                        {fotosProduto.map((f) => (
+                          <img
+                            key={f.position}
+                            src={f.url}
+                            alt=""
+                            onClick={() => setFotoAtivaPos(f.position)}
+                            style={{
+                              width: 48,
+                              height: 48,
+                              objectFit: "cover",
+                              borderRadius: 6,
+                              cursor: "pointer",
+                              border: f.position === fotoAtivaPos ? "2px solid var(--cta, #2a8f6b)" : "1px solid var(--ct-border, #ddd)",
+                            }}
+                          />
+                        ))}
+                      </div>
+                    )}
+                    <div className="ct-status" style={{ marginTop: 8 }}>
+                      <span>
+                        {fotosProduto.length === 1
+                          ? "Só a foto principal cadastrada - as secundárias aparecem aqui quando forem vinculadas."
+                          : `${fotosProduto.length} fotos vinculadas - clique numa miniatura pra ver.`}
+                      </span>
+                    </div>
+                  </>
+                )}
+              </div>
+              <div className={`ct-extra-panel${extra.produto === "detalhes" ? " on" : ""}`}>
+                <div className="ct-field">
+                  <label>Descrição do produto <span className="ct-hint">vem da Busca web (Reval) ou digite à mão</span></label>
+                  <textarea id="ct-prod-detalhes" placeholder="Detalhes do produto (características, material, etc.)..." style={{ minHeight: 96 }} />
+                </div>
               </div>
               <div className={`ct-extra-panel${extra.produto === "desc" ? " on" : ""}`}>
                 <div className="ct-field">
@@ -1673,12 +2118,25 @@ export function CadastrosTelaUnica({
                   {salvando ? "Gerando..." : "✨ Gerar descrição com IA"}
                 </button>
                 <div className="ct-status" style={{ marginTop: 6 }}>
-                  <span>A IA só redige a partir do nome, categoria e fabricante já cadastrados — ela nunca inventa preço, marca ou característica. A descrição é gravada só quando você clica Salvar.</span>
+                  <span>A IA redige a partir do nome, categoria e fabricante já cadastrados e, quando a aba &ldquo;Descrição Produto&rdquo; tiver texto, usa ele como fonte extra — nunca inventa preço, marca ou característica. A descrição é gravada só quando você clica Salvar.</span>
                 </div>
               </div>
               <div className={`ct-extra-panel${extra.produto === "outros" ? " on" : ""}`}>
-                <div className="ct-row ct-r1"><div className="ct-field"><label>GTIN tributável</label><input id="ct-prod-gtintrib" placeholder="7898943477996" maxLength={14} /></div></div>
-                <div className="ct-row ct-r1"><div className="ct-field"><label>Foto (URL)</label><input id="ct-prod-foto" placeholder="https://.../imagem/produtos/m/080000.jpg" /></div></div>
+                <div className="ct-row ct-r3">
+                  <div className="ct-field"><label>GTIN código de barras</label><input id="ct-prod-gtin-mirror" readOnly disabled placeholder="7898943477996" style={{ opacity: 0.7 }} /></div>
+                  <div className="ct-field"><label>GTIN embalagem</label><input id="ct-prod-gtin-inner-mirror" readOnly disabled placeholder="7891027019150" style={{ opacity: 0.7 }} /></div>
+                  <div className="ct-field"><label>GTIN produto</label><input id="ct-prod-gtin-master-mirror" readOnly disabled placeholder="17891027354944" style={{ opacity: 0.7 }} /></div>
+                </div>
+                <div className="ct-row ct-r1">
+                  <div className="ct-field">
+                    <label>Foto (URL)</label>
+                    <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                      <input id="ct-prod-foto" placeholder="https://.../imagem/produtos/m/080000.jpg" style={{ flex: 1 }} onInput={atualizarFotoPreview} onBlur={atualizarFotoPreview} />
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img id="ct-prod-foto-preview" alt="" style={{ width: 48, height: 48, objectFit: "contain", borderRadius: 6, border: "1px solid var(--ct-border, #ddd)", display: "none", background: "#fff" }} onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} onLoad={(e) => { (e.target as HTMLImageElement).style.display = "block"; }} />
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -1695,7 +2153,7 @@ export function CadastrosTelaUnica({
     <div className="ct-screen">
       <div className="ct-window">
         <div className="ct-header">
-          <div className="ct-h-title"><span className="eyebrow">Nuvem de Papel · Configuração fiscal</span><h1>Cadastro da empresa emitente</h1></div>
+          <div className="ct-h-title"><span className="eyebrow">{marca.nome} · Configuração fiscal</span><h1>Cadastro da empresa emitente</h1></div>
           <button className="ct-act primary" onClick={salvarEmpresaUI} disabled={salvando}>
             {iconeCheck}{salvando ? "Salvando..." : "Salvar"}
           </button>
@@ -1894,12 +2352,46 @@ export function CadastrosTelaUnica({
     });
   }
 
+  // ---- contas corporativas (0059) -----------------------------------------
+  const [corpEditando, setCorpEditando] = useState<{ id: string; decisao: DecisaoCorporativa } | null>(null);
+  const [corpLimite, setCorpLimite] = useState("0,00");
+  const [corpPrazo, setCorpPrazo] = useState("0");
+  const [corpMotivo, setCorpMotivo] = useState("");
+
+  function abrirDecisao(c: CorporativaCad, decisao: DecisaoCorporativa) {
+    setCorpEditando({ id: c.id, decisao });
+    setCorpLimite(c.limite.toFixed(2).replace(".", ","));
+    setCorpPrazo(String(c.prazoDias));
+    setCorpMotivo("");
+  }
+
+  function confirmarDecisao() {
+    if (!corpEditando) return;
+    const limite = Number(corpLimite.replace(/[^\d,.-]/g, "").replace(/\./g, "").replace(",", "."));
+    startTransition(async () => {
+      const r = await decidirContaCorporativa({
+        id: corpEditando.id,
+        decisao: corpEditando.decisao,
+        limite: Number.isFinite(limite) ? limite : -1,
+        prazoDias: Number(corpPrazo),
+        motivo: corpMotivo,
+      });
+      if (r.ok) {
+        setFeedback({ tipo: "ok", texto: r.aviso ?? "Decisão gravada." });
+        setCorpEditando(null);
+        router.refresh();
+      } else {
+        setFeedback({ tipo: "err", texto: r.erro });
+      }
+    });
+  }
+
   const telaFornecedor = (
     <div className="ct-screen">
       <div className="ct-window">
         <div className="ct-header">
           <div className="ct-h-title">
-            <span className="eyebrow">Nuvem de Papel · Suprimentos</span>
+            <span className="eyebrow">{marca.nome} · Suprimentos</span>
             <h1>Fornecedores</h1>
           </div>
           <span className="ct-spacer" />
@@ -1958,7 +2450,7 @@ export function CadastrosTelaUnica({
                 <input
                   value={fnNome}
                   onChange={(e) => setFnNome(e.target.value)}
-                  placeholder="Ex.: Papelaria Central Ltda"
+                  placeholder="Ex.: Fornecedor Exemplo Ltda"
                 />
               </div>
               <div className="ct-field">
@@ -2005,7 +2497,7 @@ export function CadastrosTelaUnica({
       <div className="ct-window">
         <div className="ct-header">
           <div className="ct-h-title">
-            <span className="eyebrow">Nuvem de Papel · Parceiros</span>
+            <span className="eyebrow">{marca.nome} · Parceiros</span>
             <h1>Cadastro de revendas</h1>
           </div>
           <span className="ct-spacer" />
@@ -2084,6 +2576,138 @@ export function CadastrosTelaUnica({
                     </td>
                   </tr>
                 ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        <div className="ct-sec" aria-label="Contas corporativas">
+          <div className="ct-sec-title">
+            <h2>Contas corporativas</h2>
+            <a className="ct-act" href="/corporativo">
+              Ver página corporativa
+            </a>
+          </div>
+          {corporativas.length === 0 ? (
+            <p className="ct-empty">
+              Nenhuma empresa pediu conta ainda — pedidos feitos em /corporativo aparecem aqui. O limite de
+              crédito nasce em R$ 0,00 e só muda na aprovação.
+            </p>
+          ) : (
+            <table className="ct-tbl">
+              <thead>
+                <tr>
+                  <th>Empresa</th>
+                  <th>CNPJ</th>
+                  <th>Contato</th>
+                  <th>Pedido em</th>
+                  <th>Condição</th>
+                  <th>Status</th>
+                  <th aria-label="Ações" />
+                </tr>
+              </thead>
+              <tbody>
+                {corporativas.map((c) => {
+                  const editando = corpEditando?.id === c.id ? corpEditando.decisao : null;
+                  const ativando = editando === "aprovar" || editando === "reativar";
+                  return (
+                    <tr key={c.id}>
+                      <td>{c.razaoSocial}</td>
+                      <td>{c.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5")}</td>
+                      <td>
+                        {c.email}
+                        {c.telefone ? <><br />{c.telefone}</> : null}
+                      </td>
+                      <td>{dataCurta(c.criadoEm)}</td>
+                      <td>
+                        {c.status === "ativa"
+                          ? `${c.limite.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} · ${
+                              c.prazoDias > 0 ? `${c.prazoDias} dias` : "à vista"
+                            }`
+                          : "-"}
+                      </td>
+                      <td>
+                        <span className={`ct-pill ${c.status === "ativa" ? "ok" : c.status === "pendente" ? "wait" : "bad"}`}>
+                          {c.status === "ativa"
+                            ? "Ativa"
+                            : c.status === "pendente"
+                              ? "Aguardando aprovação"
+                              : c.status === "bloqueada"
+                                ? "Bloqueada"
+                                : "Recusada"}
+                        </span>
+                        {c.motivo && c.status !== "ativa" ? <div style={{ fontSize: 12, marginTop: 4 }}>{c.motivo}</div> : null}
+                      </td>
+                      <td>
+                        {editando ? (
+                          <div className="ct-actions" style={{ flexWrap: "wrap", gap: 6 }}>
+                            {ativando ? (
+                              <>
+                                <input
+                                  aria-label={`Limite de crédito ${c.razaoSocial}`}
+                                  value={corpLimite}
+                                  onChange={(e) => setCorpLimite(e.target.value)}
+                                  inputMode="decimal"
+                                  style={{ width: 110 }}
+                                />
+                                <input
+                                  aria-label={`Prazo em dias ${c.razaoSocial}`}
+                                  value={corpPrazo}
+                                  onChange={(e) => setCorpPrazo(e.target.value.replace(/\D/g, "").slice(0, 3))}
+                                  inputMode="numeric"
+                                  style={{ width: 60 }}
+                                />
+                              </>
+                            ) : (
+                              <input
+                                aria-label={`Motivo ${c.razaoSocial}`}
+                                placeholder="Motivo (mín. 5 letras)"
+                                value={corpMotivo}
+                                onChange={(e) => setCorpMotivo(e.target.value)}
+                                maxLength={500}
+                                style={{ width: 200 }}
+                              />
+                            )}
+                            <button
+                              type="button"
+                              className={`ct-act ${ativando ? "primary" : "danger"}`}
+                              disabled={salvando || (!ativando && corpMotivo.trim().length < 5)}
+                              onClick={confirmarDecisao}
+                            >
+                              Confirmar
+                            </button>
+                            <button type="button" className="ct-act" disabled={salvando} onClick={() => setCorpEditando(null)}>
+                              Cancelar
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="ct-actions">
+                            {c.status === "pendente" && (
+                              <>
+                                <button type="button" className="ct-act primary" disabled={salvando} onClick={() => abrirDecisao(c, "aprovar")}>
+                                  Aprovar
+                                </button>
+                                <button type="button" className="ct-act danger" disabled={salvando} onClick={() => abrirDecisao(c, "recusar")}>
+                                  Recusar
+                                </button>
+                              </>
+                            )}
+                            {c.status === "ativa" && (
+                              <button type="button" className="ct-act danger" disabled={salvando} onClick={() => abrirDecisao(c, "bloquear")}>
+                                Bloquear
+                              </button>
+                            )}
+                            {(c.status === "bloqueada" || c.status === "recusada") && (
+                              <button type="button" className="ct-act" disabled={salvando} onClick={() => abrirDecisao(c, "reativar")}>
+                                Reativar
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}

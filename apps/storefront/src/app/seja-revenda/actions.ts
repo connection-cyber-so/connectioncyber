@@ -41,8 +41,8 @@ export async function pedirRevenda(input: {
     return { ok: false, erro: "Não foi possível criar a conta. Tente outro e-mail." };
   }
 
-  const { error: erroProfile } = await admin.from("profiles").insert({
-    id: criado.user.id,
+  const { error: erroProfile } = await admin.from("varejo_profiles").insert({
+    user_id: criado.user.id,
     tenant_id: getCurrentTenantId(),
     email,
     full_name: nome,
@@ -71,7 +71,7 @@ export async function pedirRevenda(input: {
 
   // aviso ao time (F6.5, best-effort): novo pedido de revenda pendente
   const tRevenda = templateRevendaSolicitada(nome, email);
-  await enviarEmail(emailAvisos(), tRevenda.assunto, tRevenda.html, {
+  await enviarEmail(await emailAvisos(), tRevenda.assunto, tRevenda.html, {
     relatedEntity: "profiles",
     relatedId: criado.user.id,
   });

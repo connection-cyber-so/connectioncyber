@@ -8,6 +8,7 @@
 
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentTenantId } from "@/lib/tenant";
+import { EMAIL_BALCAO } from "@/lib/cliente-balcao";
 import {
   enviarEmail,
   codigoPedido,
@@ -22,7 +23,6 @@ type Admin = ReturnType<typeof createAdminClient>;
 export type EventoPedido = "processando" | "em_rota" | "entregue" | "cancelado";
 
 // cliente interno do PDV (0015) — não recebe aviso
-const EMAIL_BALCAO = "balcao@nuvemdepapel.com.br";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const TEMPLATES: Record<
@@ -46,7 +46,7 @@ export async function notificarStatusPedido(
     if (!template) return;
 
     const { data: pedido } = await admin
-      .from("orders")
+      .from("varejo_orders")
       .select("id, customer_id, customers(name, email)")
       .eq("id", pedidoId)
       .eq("tenant_id", getCurrentTenantId())

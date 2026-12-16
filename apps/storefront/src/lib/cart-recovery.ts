@@ -9,6 +9,7 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentTenantId } from "@/lib/tenant";
+import { getMarca } from "@/lib/marca";
 import { enviarEmail, codigoPedido } from "@/lib/email";
 
 export type ResumoRecuperacao = {
@@ -22,7 +23,6 @@ export type ResumoRecuperacao = {
 
 type Regra = { id: string; dias: number; ativo: boolean; texto: string };
 
-const EMPRESA = "Nuvem de Papel";
 const DIA_MS = 86400000;
 
 function escaparHtml(valor: string): string {
@@ -41,18 +41,20 @@ function preencher(texto: string, vars: Record<string, string>): string {
   return texto.replace(/\{(\w+)\}/g, (_m, chave: string) => vars[chave] ?? "");
 }
 
-function montarHtml(corpo: string): string {
+function montarHtml(corpo: string, empresa: string): string {
   const linhas = escaparHtml(corpo).replace(/\n/g, "<br>");
   return (
     '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#2D2A32">' +
     `<p>${linhas}</p>` +
     '<p style="color:#8A8296;font-size:12px;margin-top:24px">' +
-    `${EMPRESA} — esta é uma mensagem automática. Para falar com uma pessoa, responda este e-mail.</p>` +
+    `${escaparHtml(empresa)} — esta é uma mensagem automática. Para falar com uma pessoa, responda este e-mail.</p>` +
     "</div>"
   );
 }
 
 export async function executarReguaRecuperacao(): Promise<ResumoRecuperacao> {
+  // M56-G2: nome da loja do endereço, não mais fixo da Nuvem de Papel.
+  const EMPRESA = (await getMarca()).nome;
   const admin = createAdminClient();
   const tenantId = getCurrentTenantId();
   const agora = Date.now();
@@ -90,7 +92,7 @@ export async function executarReguaRecuperacao(): Promise<ResumoRecuperacao> {
 
   // 2. pedidos parados no aguardando_pagamento (o status e o filtro de parada)
   const { data: pedidos, error: erroPedidos } = await admin
-    .from("orders")
+    .from("varejo_orders")
     .select("id, created_at, total_amount, mp_init_point, customer_id")
     .eq("tenant_id", tenantId)
     .eq("status", "aguardando_pagamento")
@@ -153,7 +155,7 @@ export async function executarReguaRecuperacao(): Promise<ResumoRecuperacao> {
     const corpo = preencher(etapa.texto, vars);
     const assunto = `Seu pedido ${vars.codigo} ainda aguarda pagamento`;
 
-    const r = await enviarEmail(email, assunto, montarHtml(corpo), {
+    const r = await enviarEmail(email, assunto, montarHtml(corpo, EMPRESA), {
       fonte: "system",
       relatedEntity: "orders",
       relatedId: p.id,

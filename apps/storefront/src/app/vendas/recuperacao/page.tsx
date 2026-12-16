@@ -8,15 +8,15 @@ import {
   type RecuperacaoLinha,
   type RegraRecuperacao,
 } from "@/components/vendas/ConsoleRecuperacao";
+import { getCurrentTenantId } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Recuperação de carrinho — Nuvem de Papel",
+  title: "Recuperação de carrinho",
   description: "Régua de lembretes para pedidos que ficaram sem pagamento.",
 };
 
-const TENANT = "00000000-0000-0000-0000-000000000001";
 const DIA_MS = 86400000;
 
 export default async function RecuperacaoPage() {
@@ -30,16 +30,16 @@ export default async function RecuperacaoPage() {
   const agora = Date.now();
 
   const [meuRes, regrasRes, pedidosRes] = await Promise.all([
-    admin.from("profiles").select("role, status").eq("id", user.id).maybeSingle(),
+    admin.from("varejo_profiles").select("role, status").eq("user_id", user.id).maybeSingle(),
     admin
       .from("cart_recovery_rules")
       .select("id, dias, ativo, texto")
-      .eq("tenant_id", TENANT)
+      .eq("tenant_id", getCurrentTenantId())
       .order("dias", { ascending: true }),
     admin
-      .from("orders")
+      .from("varejo_orders")
       .select("id, created_at, total_amount, mp_init_point, customer_id")
-      .eq("tenant_id", TENANT)
+      .eq("tenant_id", getCurrentTenantId())
       .eq("status", "aguardando_pagamento")
       .order("created_at", { ascending: true })
       .limit(300),

@@ -9,7 +9,7 @@ import { getCurrentTenantId } from "@/lib/tenant";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Configurações - Marketplaces - Nuvem de Papel",
+  title: "Configurações - Marketplaces",
   description:
     "Integração com marketplaces: canais, contas, anúncios e fila de sincronização (M1: kernel).",
 };
@@ -65,9 +65,9 @@ export default async function MarketplacesPage() {
   if (!user) redirect("/login");
 
   const { data: profile } = await supabase
-    .from("profiles")
+    .from("varejo_profiles")
     .select("role, status")
-    .eq("id", user.id)
+    .eq("user_id", user.id)
     .maybeSingle();
   if (!profile || profile.status !== "ativo" || !PAPEIS_GESTAO.includes(profile.role)) redirect("/crm");
 
@@ -110,7 +110,8 @@ export default async function MarketplacesPage() {
       .eq("tenant_id", t)
       .eq("active", true)
       .order("sku")
-      .limit(200),
+      // 19/11/2026: o catalogo JQ passou de 400 ativos; 200 cortava produtos
+      .limit(3000),
     admin
       .from("marketplace_listings")
       .select(

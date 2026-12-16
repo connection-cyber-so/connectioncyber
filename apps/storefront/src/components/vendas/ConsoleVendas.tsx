@@ -7,6 +7,7 @@ import {
   atualizarEntrega,
   cancelarNfe,
   cancelarPedido,
+  cancelarVendaManual,
   consultarNfe,
   converterVenda,
   emitirNfe,
@@ -25,6 +26,7 @@ import {
   type Vendedor,
 } from "@/app/vendas/actions";
 import BotaoImprimir from "@/components/compras/BotaoImprimir";
+import { useMarca } from "@/components/marca/MarcaProvider";
 
 // Console do módulo Vendas (Vendas Detalhada): gestão de pedidos de venda e
 // de compra em telas simples + emissão de nota fiscal (emissão interna da
@@ -163,13 +165,17 @@ export type ConsoleEmitente = {
   endereco?: string;
 };
 
-const EMITENTE: ConsoleEmitente = {
-  razao: "CR Comércio e Exportação LTDA",
-  fantasia: "Nuvem de Papel",
-  cnpj: "49.163.008/0001-68",
-  endereco: "Travessa Colonial, 56 – Jardim Algodoal – Piracicaba/SP – CEP 13405-404",
-  email: "contato@nuvemdepapel.com.br",
-};
+// M56-G2: sem emitente fixo da Nuvem de Papel. Sem cadastro fiscal
+// (tenant_company), o documento usa o que a marca da loja tiver.
+function emitenteDaMarca(m: ReturnType<typeof useMarca>): ConsoleEmitente {
+  return {
+    razao: m.razaoSocial || m.nome,
+    fantasia: m.nome,
+    cnpj: m.cnpj.replace(/\D/g, ""),
+    endereco: m.endereco || undefined,
+    email: m.email || undefined,
+  };
+}
 
 const STATUS_VENDA: Record<string, { label: string; bg: string; fg: string }> = {
   aguardando_pagamento: { label: "Aguardando pagamento", bg: "var(--bg-cloud)", fg: "var(--ink-soft)" },
@@ -462,7 +468,8 @@ export function ConsoleVendas({
   vendedores: Vendedor[];
   comissoes: LinhaComissao[];
 }) {
-  const emitenteDoc: ConsoleEmitente = emitente ?? EMITENTE;
+  const marca = useMarca();
+  const emitenteDoc: ConsoleEmitente = emitente ?? emitenteDaMarca(marca);
   const cnpjEmitente = emitenteDoc.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
   const [aba, setAba] = useState<Aba>("vendas");
   const [expandido, setExpandido] = useState<string | null>(null);
@@ -564,6 +571,8 @@ export function ConsoleVendas({
   const [filtroExp, setFiltroExp] = useState<FiltroExp | null>(null);
   const [entForm, setEntForm] = useState<Record<string, { transportadora: string; rastreio: string; prazo: string }>>({});
   const [ocorrId, setOcorrId] = useState<string | null>(null);
+  const [cancelVendaId, setCancelVendaId] = useState<string | null>(null);
+  const [cancelMotivo, setCancelMotivo] = useState("");
   const [ocorrTexto, setOcorrTexto] = useState("");
   const [marcados, setMarcados] = useState<Record<string, boolean>>({});
 
@@ -755,6 +764,19 @@ export function ConsoleVendas({
     startTransition(async () => mostrar(await cancelarPedido(p.id)));
   }
 
+  // 0054: venda manual cancela com motivo obrigatorio (estorna o caixa,
+  // devolve o estoque e cancela o titulo - tudo na RPC sale_cancel)
+  function confirmarCancelVenda(p: PedidoVenda) {
+    startTransition(async () => {
+      const r = await cancelarVendaManual(p.id, cancelMotivo);
+      if (r.ok) {
+        setCancelVendaId(null);
+        setCancelMotivo("");
+      }
+      mostrar(r);
+    });
+  }
+
   function salvarEntrega(e: DadoEntrega) {
     const dados =
       entForm[e.id] ?? { transportadora: e.transportadora ?? "", rastreio: e.rastreio ?? "", prazo: e.prazo ?? "" };
@@ -915,6 +937,8 @@ export function ConsoleVendas({
     overflow: "hidden",
     boxShadow: "var(--shadow-card)",
   };
+  // Caixas com conteudo solto (form, lista, comissao): a borda nunca encosta no texto (pedido 24/11/2026).
+  const CARD_CAIXA: React.CSSProperties = { ...CARD, padding: "20px 24px" };
 
   const TABS: { id: Aba; label: string; qtd: number }[] = [
     { id: "vendas", label: "Vendas", qtd: vendas.length },
@@ -1146,8 +1170,11 @@ export function ConsoleVendas({
                     const notaRow = notaDaLinha(p);
                     const exp = entregaPorPedido.get(p.id);
                     const acao = acaoPrincipal(p);
+                    const podeCancelarVenda =
+                      p.origem === "manual" && p.etapa === "venda" && !p.cancelado;
                     return (
-                      <tr key={p.id} style={{ borderBottom: expandido === p.id ? "none" : undefined }}>
+                      <Fragment key={p.id}>
+                      <tr style={{ borderBottom: expandido === p.id ? "none" : undefined }}>
                         <td style={{ ...td, fontWeight: 700, whiteSpace: "nowrap" }}>
                           {p.codigo}
                           {(p.vendaNumero || p.pedidoNumero) && (
@@ -1174,7 +1201,9 @@ export function ConsoleVendas({
                             ? "Loja online"
                             : p.origem === "manual"
                               ? `Manual · ${p.canal}`
-                              : p.canal}
+                              : p.origem === "corporativo"
+                                ? `Corporativo · ${p.canal}`
+                                : p.canal}
                         </td>
                         <td style={td}>
                           <EtapaPontos
@@ -1236,6 +1265,28 @@ export function ConsoleVendas({
                               Cancelar
                             </button>
                           )}
+                          {podeCancelarVenda && (
+                            <button
+                              type="button"
+                              aria-label={`Cancelar venda ${p.codigo}`}
+                              aria-expanded={cancelVendaId === p.id}
+                              onClick={() => {
+                                setCancelVendaId(cancelVendaId === p.id ? null : p.id);
+                                setCancelMotivo("");
+                              }}
+                              disabled={pendente}
+                              style={{
+                                ...BTN,
+                                background: "transparent",
+                                color: "#991B1B",
+                                border: "1px solid #FECACA",
+                                marginRight: 8,
+                                opacity: pendente ? 0.6 : 1,
+                              }}
+                            >
+                              Cancelar venda
+                            </button>
+                          )}
                           {acao && (
                             <button
                               type="button"
@@ -1255,6 +1306,49 @@ export function ConsoleVendas({
                           )}
                         </td>
                       </tr>
+                      {cancelVendaId === p.id && podeCancelarVenda && (
+                        <tr>
+                          <td colSpan={8} style={{ ...td, background: "#FFF5F5" }}>
+                            <p style={{ margin: "0 0 8px", fontSize: 12.5, color: "#991B1B", fontWeight: 700 }}>
+                              Cancelar {p.vendaNumero ?? p.codigo} ({brl(p.total)}): o valor pago sai do caixa, o
+                              estoque volta e as parcelas em aberto são canceladas. Não dá para desfazer.
+                            </p>
+                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                              <input
+                                aria-label={`Motivo do cancelamento ${p.codigo}`}
+                                value={cancelMotivo}
+                                onChange={(ev) => setCancelMotivo(ev.target.value)}
+                                maxLength={500}
+                                placeholder="Motivo (ex.: cliente desistiu, quantidade errada)"
+                                style={{ ...INPUT, flex: "1 1 280px", width: "auto" }}
+                              />
+                              <button
+                                type="button"
+                                aria-label={`Confirmar cancelamento ${p.codigo}`}
+                                onClick={() => confirmarCancelVenda(p)}
+                                disabled={pendente || cancelMotivo.trim().length < 5}
+                                style={{
+                                  ...BTN,
+                                  background: "#DC2626",
+                                  color: "#FFF",
+                                  opacity: pendente || cancelMotivo.trim().length < 5 ? 0.6 : 1,
+                                }}
+                              >
+                                {pendente ? "Cancelando..." : "Confirmar cancelamento"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setCancelVendaId(null)}
+                                disabled={pendente}
+                                style={{ ...BTN, background: "var(--bg-cloud)", color: "var(--navy)" }}
+                              >
+                                Voltar
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      </Fragment>
                     );
                   })}
                   {vendasFiltradas.map((p) =>
@@ -1847,7 +1941,7 @@ export function ConsoleVendas({
       {/* -------------------------------------------- vendedores (Bloco 5) -- */}
       {aba === "vendedores" && (
         <div style={{ display: "grid", gap: 22 }}>
-          <section style={CARD}>
+          <section style={CARD_CAIXA}>
             <div
               style={{
                 fontSize: 12,
@@ -1951,7 +2045,7 @@ export function ConsoleVendas({
             </p>
           </section>
 
-          <section style={CARD}>
+          <section style={CARD_CAIXA}>
             <div
               style={{
                 fontSize: 12,
@@ -2022,7 +2116,7 @@ export function ConsoleVendas({
             )}
           </section>
 
-          <section style={CARD}>
+          <section style={CARD_CAIXA}>
             <div
               style={{
                 fontSize: 12,
@@ -2199,7 +2293,7 @@ export function ConsoleVendas({
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(7,59,76,0.55)",
+            background: "rgba(0, 107, 225,0.55)",
             zIndex: 60,
             display: "flex",
             alignItems: "flex-start",
@@ -2221,7 +2315,7 @@ export function ConsoleVendas({
               border: "1px solid var(--border)",
               width: "100%",
               maxWidth: 880,
-              boxShadow: "0 24px 60px rgba(7,59,76,0.35)",
+              boxShadow: "0 24px 60px rgba(0, 107, 225,0.35)",
             }}
           >
             <div
@@ -2480,7 +2574,7 @@ export function ConsoleVendas({
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(7,59,76,0.55)",
+            background: "rgba(0, 107, 225,0.55)",
             zIndex: 60,
             display: "flex",
             alignItems: "flex-start",
@@ -2503,7 +2597,7 @@ export function ConsoleVendas({
               border: "1px solid var(--border)",
               width: "100%",
               maxWidth: 760,
-              boxShadow: "0 24px 60px rgba(7,59,76,0.35)",
+              boxShadow: "0 24px 60px rgba(0, 107, 225,0.35)",
             }}
           >
             <div
@@ -2696,7 +2790,7 @@ export function ConsoleVendas({
               )}
 
               <div style={{ fontSize: 11.5, color: "var(--ink-soft)", borderTop: "1px dashed var(--border)", paddingTop: 10 }}>
-                Documento emitido pelo sistema Nuvem de Papel para {doc.tipo === "saida" ? "venda" : "compra"} —
+                Documento emitido pelo sistema da loja para {doc.tipo === "saida" ? "venda" : "compra"} —
                 grade de consulta e numeração controlada pela empresa.
               </div>
             </div>

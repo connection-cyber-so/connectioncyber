@@ -14,7 +14,8 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentTenantId } from "@/lib/tenant";
-import { gerarTexto } from "@/lib/ia";
+import { gerarTexto } from "@/lib/ia";
+import { getMarca } from "@/lib/marca";
 
 export type Formato = "brl" | "int" | "pct";
 
@@ -65,7 +66,7 @@ export async function calcularIndicadores(inicio: Date, fim: Date): Promise<Indi
 
   const [pedCur, pedAnt, cliCur, receivable, payable, custos] = await Promise.all([
     admin
-      .from("orders")
+      .from("varejo_orders")
       .select("total_amount")
       .eq("tenant_id", tenantId)
       .gte("created_at", iso(inicio))
@@ -73,7 +74,7 @@ export async function calcularIndicadores(inicio: Date, fim: Date): Promise<Indi
       .not("status", "in", "(cancelado,aguardando_pagamento)")
       .limit(5000),
     admin
-      .from("orders")
+      .from("varejo_orders")
       .select("total_amount")
       .eq("tenant_id", tenantId)
       .gte("created_at", iso(antInicio))
@@ -100,8 +101,8 @@ export async function calcularIndicadores(inicio: Date, fim: Date): Promise<Indi
       .in("status", ["aberto", "vencido"])
       .limit(1000),
     admin
-      .from("order_items")
-      .select("total, quantity, orders!inner(created_at, status), catalog_items(item_commercial_data(cost_price))")
+      .from("varejo_order_items")
+      .select("total, quantity, orders:varejo_orders!inner(created_at, status), catalog_items(item_commercial_data(cost_price))")
       .eq("orders.tenant_id", tenantId)
       .gte("orders.created_at", iso(inicio))
       .lt("orders.created_at", iso(fim))
@@ -233,13 +234,13 @@ export type ResultadoCarta =
 const FORMATO_JSON =
   '{"resumo":"uma frase","melhorou":["frase","frase"],"piorou":["frase"],"atencao":["frase"],"faltam_dados":["o que falta"],"acoes":[{"texto":"o que fazer","prazo":"prazo"}]}';
 
-function promptCarta(ind: Indicadores, tipo: "semanal" | "mensal"): string {
+function promptCarta(ind: Indicadores, tipo: "semanal" | "mensal", loja: string): string {
   const chaves = Object.keys(ind.valores)
     .map((k) => `{${k}}`)
     .join(", ");
   const faltam = ind.faltamDados.length ? ind.faltamDados.join("; ") : "nenhuma";
   return [
-    `Você escreve a ${tipo === "mensal" ? "carta do mês" : "carta da semana"} para o dono da Nuvem de Papel, uma papelaria. Tom de dono para dono, frases curtas, português simples, sem jargão.`,
+    `Você escreve a ${tipo === "mensal" ? "carta do mês" : "carta da semana"} para o dono da loja ${loja}. Tom de dono para dono, frases curtas, português simples, sem jargão.`,
     "REGRA DE OURO: você NÃO calcula nem inventa número. Use SOMENTE os valores via etiqueta {chave}; o sistema troca cada etiqueta pelo número real. NUNCA escreva valores monetários ou decimais com dígito (como R$ 1.234,56 ou 12,5%) — isso é rejeitado. Quantidades pequenas em prosa escreva por extenso (sete dias, três clientes) ou use a etiqueta certa.",
     "Se uma informação faltar (a seção faltam_dados diz o que falta), diga que falta e o que lançar — nunca estime.",
     "Nunca dê conselho de imposto, empréstimo ou jurídico: mande falar com o contador.",
@@ -307,7 +308,7 @@ export async function gerarCarta(
   ind: Indicadores,
   tipo: "semanal" | "mensal"
 ): Promise<ResultadoCarta> {
-  const prompt = promptCarta(ind, tipo);
+  const prompt = promptCarta(ind, tipo, (await getMarca()).nome);
   let ultimoMotivo = "";
 
   // até 2 tentativas: cobre FALHA transitória da IA (sobrecarga/timeout do

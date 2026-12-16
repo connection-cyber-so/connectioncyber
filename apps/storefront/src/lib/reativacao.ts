@@ -47,7 +47,7 @@ export async function executarReativacao(): Promise<ResumoReativacao> {
 
   // 1. última compra por cliente (pedidos não cancelados)
   const { data: pedidos, error: erroPed } = await admin
-    .from("orders")
+    .from("varejo_orders")
     .select("id, customer_id, created_at")
     .eq("tenant_id", tenantId)
     .neq("status", "cancelado")
@@ -96,7 +96,7 @@ export async function executarReativacao(): Promise<ResumoReativacao> {
   const itens = new Map<string, string>();
   if (idsPedidos.length > 0) {
     const { data: oi } = await admin
-      .from("order_items")
+      .from("varejo_order_items")
       .select("order_id, name")
       .in("order_id", idsPedidos);
     for (const o of oi ?? []) if (!itens.has(o.order_id)) itens.set(o.order_id, o.name);

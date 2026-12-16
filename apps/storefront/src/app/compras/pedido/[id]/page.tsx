@@ -15,7 +15,7 @@ import BotaoImprimir from "@/components/compras/BotaoImprimir";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Pedido de compra — Nuvem de Papel",
+  title: "Pedido de compra",
   robots: { index: false, follow: false },
 };
 
@@ -88,7 +88,7 @@ export default async function PedidoCompraPdf({
     purchase_order_items: unknown;
   };
   const [{ data: perfil }, poRes, { data: emp }] = await Promise.all([
-    admin.from("profiles").select("role, status").eq("id", user.id).maybeSingle(),
+    admin.from("varejo_profiles").select("role, status").eq("user_id", user.id).maybeSingle(),
     admin
       .from("purchase_orders")
       .select(
@@ -193,13 +193,19 @@ export default async function PedidoCompraPdf({
         <a
           href="/compras"
           style={{
-            border: "1px solid var(--border, #e3e7ef)",
-            borderRadius: 10,
-            background: "#fff",
-            color: "var(--navy, #0b2b3d)",
-            fontWeight: 800,
+            border: "1px solid #000000",
+            borderRadius: 999,
+            background: "#FECD01",
+            color: "#000000",
+            width: 184,
+            height: 40,
+            boxSizing: "border-box",
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontWeight: 700,
             fontSize: 13,
-            padding: "8px 14px",
+            padding: 0,
             textDecoration: "none",
           }}
         >
@@ -375,7 +381,7 @@ export default async function PedidoCompraPdf({
         </div>
 
         <div style={{ marginTop: 26, fontSize: 10, textAlign: "center" }}>
-          Documento gerado pelo sistema Nuvem de Papel · pedido {po.code} · página 1
+          Documento gerado pelo sistema · pedido {po.code} · página 1
         </div>
       </div>
     </main>

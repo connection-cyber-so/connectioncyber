@@ -1,14 +1,15 @@
 "use client";
 
-const WHATSAPP_URL = "https://wa.me/5519993631145";
-const MAPS_URL =
-  "https://www.google.com/maps/search/?api=1&query=Travessa+Colonial+56+Jardim+Algodoal+Piracicaba+SP+13405-404";
+import { useMarca } from "@/components/marca/MarcaProvider";
 
-const socialLinks = [
-  { href: "https://www.instagram.com/", label: "Instagram", icon: "M12 2.2c3.2 0 3.6 0 4.9.1 1.2.1 1.8.2 2.2.4.6.2 1 .5 1.4.9.4.4.7.8.9 1.4.2.4.4 1 .4 2.2.1 1.3.1 1.7.1 4.9s0 3.6-.1 4.9c-.1 1.2-.2 1.8-.4 2.2-.2.6-.5 1-.9 1.4-.4.4-.8.7-1.4.9-.4.2-1 .4-2.2.4-1.3.1-1.7.1-4.9.1s-3.6 0-4.9-.1c-1.2-.1-1.8-.2-2.2-.4-.6-.2-1-.5-1.4-.9-.4-.4-.7-.8-.9-1.4-.2-.4-.4-1-.4-2.2C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.9c.1-1.2.2-1.8.4-2.2.2-.6.5-1 .9-1.4.4-.4.8-.7 1.4-.9.4-.2 1-.4 2.2-.4C8.4 2.2 8.8 2.2 12 2.2zm0 1.8c-3.1 0-3.5 0-4.8.1-1.1.1-1.5.2-1.9.3-.5.2-.8.4-1.1.7-.3.3-.5.6-.7 1.1-.1.4-.3.8-.3 1.9-.1 1.3-.1 1.7-.1 4.8s0 3.5.1 4.8c.1 1.1.2 1.5.3 1.9.2.5.4.8.7 1.1.3.3.6.5 1.1.7.4.1.8.3 1.9.3 1.3.1 1.7.1 4.8.1s3.5 0 4.8-.1c1.1-.1 1.5-.2 1.9-.3.5-.2.8-.4 1.1-.7.3-.3.5-.6.7-1.1.1-.4.3-.8.3-1.9.1-1.3.1-1.7.1-4.8s0-3.5-.1-4.8c-.1-1.1-.2-1.5-.3-1.9-.2-.5-.4-.8-.7-1.1-.3-.3-.6-.5-1.1-.7-.4-.1-.8-.3-1.9-.3-1.3-.1-1.7-.1-4.8-.1zm0 3.1a4.9 4.9 0 1 1 0 9.8 4.9 4.9 0 0 1 0-9.8zm0 1.8a3.1 3.1 0 1 0 0 6.2 3.1 3.1 0 0 0 0-6.2zm5.1-2.1a1.1 1.1 0 1 1 0 2.3 1.1 1.1 0 0 1 0-2.3z" },
-  { href: "https://www.facebook.com/", label: "Facebook", icon: "M13.5 21v-7h2.4l.4-2.8h-2.8V9.4c0-.8.2-1.4 1.4-1.4h1.5V5.5c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.1H8v2.8h2.5V21h3z" },
-  { href: "https://www.youtube.com/", label: "YouTube", icon: "M21.6 7.2c-.2-.9-.9-1.6-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4c-.9.2-1.6.9-1.8 1.8C2 8.8 2 12 2 12s0 3.2.4 4.8c.2.9.9 1.6 1.8 1.8 1.6.4 7.8.4 7.8.4s6.2 0 7.8-.4c.9-.2 1.6-.9 1.8-1.8.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8zM10 15.2V8.8l5.2 3.2-5.2 3.2z" },
-];
+// M56-G2: contato, endereço e redes vêm da empresa do endereço (useMarca),
+// nunca de dado fixo da Nuvem de Papel. Sem dado cadastrado, o bloco some.
+
+const ICONES_REDES: Record<string, string> = {
+  Instagram: "M12 2.2c3.2 0 3.6 0 4.9.1 1.2.1 1.8.2 2.2.4.6.2 1 .5 1.4.9.4.4.7.8.9 1.4.2.4.4 1 .4 2.2.1 1.3.1 1.7.1 4.9s0 3.6-.1 4.9c-.1 1.2-.2 1.8-.4 2.2-.2.6-.5 1-.9 1.4-.4.4-.8.7-1.4.9-.4.2-1 .4-2.2.4-1.3.1-1.7.1-4.9.1s-3.6 0-4.9-.1c-1.2-.1-1.8-.2-2.2-.4-.6-.2-1-.5-1.4-.9-.4-.4-.7-.8-.9-1.4-.2-.4-.4-1-.4-2.2C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.9c.1-1.2.2-1.8.4-2.2.2-.6.5-1 .9-1.4.4-.4.8-.7 1.4-.9.4-.2 1-.4 2.2-.4C8.4 2.2 8.8 2.2 12 2.2zm0 1.8c-3.1 0-3.5 0-4.8.1-1.1.1-1.5.2-1.9.3-.5.2-.8.4-1.1.7-.3.3-.5.6-.7 1.1-.1.4-.3.8-.3 1.9-.1 1.3-.1 1.7-.1 4.8s0 3.5.1 4.8c.1 1.1.2 1.5.3 1.9.2.5.4.8.7 1.1.3.3.6.5 1.1.7.4.1.8.3 1.9.3 1.3.1 1.7.1 4.8.1s3.5 0 4.8-.1c1.1-.1 1.5-.2 1.9-.3.5-.2.8-.4 1.1-.7.3-.3.5-.6.7-1.1.1-.4.3-.8.3-1.9.1-1.3.1-1.7.1-4.8s0-3.5-.1-4.8c-.1-1.1-.2-1.5-.3-1.9-.2-.5-.4-.8-.7-1.1-.3-.3-.6-.5-1.1-.7-.4-.1-.8-.3-1.9-.3-1.3-.1-1.7-.1-4.8-.1zm0 3.1a4.9 4.9 0 1 1 0 9.8 4.9 4.9 0 0 1 0-9.8zm0 1.8a3.1 3.1 0 1 0 0 6.2 3.1 3.1 0 0 0 0-6.2zm5.1-2.1a1.1 1.1 0 1 1 0 2.3 1.1 1.1 0 0 1 0-2.3z",
+  Facebook: "M13.5 21v-7h2.4l.4-2.8h-2.8V9.4c0-.8.2-1.4 1.4-1.4h1.5V5.5c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.1H8v2.8h2.5V21h3z",
+  Youtube: "M21.6 7.2c-.2-.9-.9-1.6-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4c-.9.2-1.6.9-1.8 1.8C2 8.8 2 12 2 12s0 3.2.4 4.8c.2.9.9 1.6 1.8 1.8 1.6.4 7.8.4 7.8.4s6.2 0 7.8-.4c.9-.2 1.6-.9 1.8-1.8.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8zM10 15.2V8.8l5.2 3.2-5.2 3.2z",
+};
 
 const iconProps = {
   width: 18,
@@ -18,9 +19,9 @@ const iconProps = {
 } as const;
 
 // Botão social do padrão da casa (pedido do cliente): circulo uniforme,
-// glifo claro, hover rosa. `rodape` = translucido sobre o fundo escuro do
-// rodape; `flutuante` = cinza solido (#4D4D4D = aparece igual ao do rodape)
-// para os icones continuarem legiveis sobre o fundo claro da loja.
+// hover rosa. `rodape` = translucido sobre o fundo escuro do rodape;
+// `flutuante` = fundo preto, icone e borda rosa (invertido em 10/11/2026 -
+// antes era fundo rosa/icone preto, o Joaquim pediu o oposto).
 function SocialButton({
   href,
   label,
@@ -34,7 +35,11 @@ function SocialButton({
   size?: number;
   variante?: "rodape" | "flutuante";
 }) {
-  const fundo = variante === "flutuante" ? "#4D4D4D" : "rgba(255,255,255,0.1)";
+  const flutuante = variante === "flutuante";
+  const fundo = flutuante ? "#000000" : "rgba(255,255,255,0.1)";
+  const fundoHover = flutuante ? "#1A1A1A" : "#FC99D3";
+  const borda = flutuante ? "1px solid var(--cta)" : "1px solid rgba(255,255,255,0.2)";
+  const cor = flutuante ? "var(--cta)" : "#FFFFFF";
   return (
     <a
       href={href}
@@ -42,20 +47,23 @@ function SocialButton({
       rel="noopener noreferrer"
       aria-label={label}
       title={label}
+      // 0048: na variante flutuante, tamanho sobe 2px em tela cheia e volta
+      // ao original no mobile - regra em globals.css (.social-btn-float).
+      className={flutuante ? "social-btn-float" : undefined}
       style={{
         width: size + 18,
         height: size + 18,
         borderRadius: 999,
         background: fundo,
-        border: "1px solid rgba(255,255,255,0.2)",
-        color: "#FFFFFF",
+        border: borda,
+        color: cor,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         transition: "background 0.2s, transform 0.2s",
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.background = "#E084AC";
+        e.currentTarget.style.background = fundoHover;
         e.currentTarget.style.transform = "translateY(-3px)";
       }}
       onMouseLeave={(e) => {
@@ -63,7 +71,7 @@ function SocialButton({
         e.currentTarget.style.transform = "translateY(0)";
       }}
     >
-      <svg {...iconProps} width={size} height={size}>
+      <svg {...iconProps} width={size} height={size} className={flutuante ? "social-btn-float-icon" : undefined}>
         <path d={icon} />
       </svg>
     </a>
@@ -71,14 +79,20 @@ function SocialButton({
 }
 
 // WhatsApp no mesmo criterio dos demais: circulo verde com brilho suave.
-function WhatsappButton() {
+// 0048: `variante` so controla o tamanho em tela cheia vs mobile (CSS) - o
+// rodape fica do tamanho de sempre, so a flutuante cresce 2px no desktop.
+function WhatsappButton({ variante = "rodape" }: { variante?: "rodape" | "flutuante" }) {
+  const marca = useMarca();
+  if (!marca.whatsappUrl) return null;
+  const flutuante = variante === "flutuante";
   return (
     <a
-      href={WHATSAPP_URL}
+      href={marca.whatsappUrl}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="WhatsApp"
-      title="WhatsApp: +55 19 99363-1145"
+      title={`WhatsApp: ${marca.telefone}`}
+      className={flutuante ? "whatsapp-float" : undefined}
       style={{
         width: 36,
         height: 36,
@@ -98,7 +112,7 @@ function WhatsappButton() {
         e.currentTarget.style.transform = "translateY(0)";
       }}
     >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" className={flutuante ? "whatsapp-float-icon" : undefined}>
         <path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.7.9-.9 1.1-.2.2-.3.2-.6.1-1.7-.8-2.8-1.5-3.9-3.4-.3-.5.3-.5.8-1.5.1-.2 0-.4 0-.5s-.7-1.6-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.4 1.9.8 2.6.9 3.5.8.6-.1 1.7-.7 1.9-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.4M12 2C6.5 2 2 6.5 2 12c0 1.8.5 3.5 1.3 4.9L2 22l5.3-1.4c1.4.8 3 1.2 4.7 1.2 5.5 0 10-4.5 10-10S17.5 2 12 2z" />
       </svg>
     </a>
@@ -107,13 +121,22 @@ function WhatsappButton() {
 
 // Flutuante da loja: mesmo criterio do rodape, na vertical. Nao aparece na
 // area administrativa (escondido no CSS via body:has(.admin-shell)).
+function redesComIcone(redes: { label: string; href: string }[]) {
+  return redes
+    .filter((r) => ICONES_REDES[r.label])
+    .map((r) => ({ href: r.href, label: r.label === "Youtube" ? "YouTube" : r.label, icon: ICONES_REDES[r.label] }));
+}
+
 export function FloatingSocial() {
+  const marca = useMarca();
+  const socialLinks = redesComIcone(marca.redes);
+  if (!socialLinks.length && !marca.whatsappUrl) return null;
   return (
     <div
       className="floating-social"
       style={{
         position: "fixed",
-        left: 16,
+        right: 16,
         top: "50%",
         transform: "translateY(-50%)",
         zIndex: 40,
@@ -123,14 +146,16 @@ export function FloatingSocial() {
       }}
     >
       {socialLinks.map((s) => (
-        <SocialButton key={s.label} {...s} variante="flutuante" />
+        <SocialButton key={s.label} {...s} size={20} variante="flutuante" />
       ))}
-      <WhatsappButton />
+      <WhatsappButton variante="flutuante" />
     </div>
   );
 }
 
 export function Footer() {
+  const marca = useMarca();
+  const socialLinks = redesComIcone(marca.redes);
   return (
     <footer
       style={{
@@ -147,31 +172,29 @@ export function Footer() {
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
           gap: 32,
-          fontSize: 13,
+          fontSize: 15,
         }}
       >
         <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-            <svg width="22" height="22" viewBox="0 0 40 40" fill="none">
-              <path
-                d="M10 27c-4.4 0-8-3.6-8-8 0-4.1 3.1-7.5 7.1-7.9C10.4 7 14.6 4 19.5 4c5.6 0 10.3 3.9 11.4 9.1 4.3.6 7.6 4.3 7.6 8.7 0 4.9-3.9 8.8-8.8 8.8H10z"
-                fill="#FFD166"
-              />
-            </svg>
-            <span className="display" style={{ fontSize: 16, color: "#FFFFFF" }}>
-              Nuvem de Papel
+          {/* 19/11/2026: logo oficial, clicavel para a Home */}
+          <a href="/" aria-label={`${marca.nome} - início`} style={{ display: "inline-flex", alignItems: "center", gap: 10, marginBottom: 12, textDecoration: "none" }}>
+            {marca.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={marca.logoUrl} alt="" style={{ height: 48, width: "auto" }} />
+            ) : null}
+            <span className="display" style={{ fontSize: 18, color: "#FFFFFF" }}>
+              {marca.nome}
             </span>
-          </div>
-          <p style={{ margin: 0, fontStyle: "italic", color: "#E084AC", fontSize: 12 }}>
-            Organização e Criatividade que transforma a rotina
-          </p>
-          <p style={{ maxWidth: 240, lineHeight: 1.5, margin: "10px 0 0" }}>
-            Papelaria criativa e organizada — direto para sua casa ou empresa.
-          </p>
+          </a>
+          {marca.slogan ? (
+            <p style={{ margin: 0, fontStyle: "italic", color: "var(--pink-300, #FC99D3)", fontSize: 14 }}>
+              {marca.slogan}
+            </p>
+          ) : null}
         </div>
 
         <div>
-          <h4 style={{ color: "#FFFFFF", fontSize: 13, fontWeight: 700, marginBottom: 14 }}>
+          <h4 style={{ color: "#FFFFFF", fontSize: 15, fontWeight: 700, marginBottom: 14 }}>
             Institucional
           </h4>
           <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 10 }}>
@@ -179,72 +202,70 @@ export function Footer() {
             <li>Trabalhe conosco</li>
             <li>Blog</li>
             <li>Central de ajuda</li>
+            <li>
+              <a href="/como-navegar" style={{ color: "inherit" }}>Como navegar no site</a>
+            </li>
             <li>Trocas e devoluções</li>
             <li>Rastrear pedido</li>
           </ul>
         </div>
 
-        <div style={{ maxWidth: 340 }}>
-          <h4 style={{ color: "#FFFFFF", fontSize: 13, fontWeight: 700, marginBottom: 14 }}>
-            Endereço Comercial
-          </h4>
-          <p style={{ margin: 0, lineHeight: 1.6 }}>
-            Travessa Colonial, 56 – Jardim Algodoal
-            <br />
-            Piracicaba - SP – Brasil – CEP 13405-404
-          </p>
-          <a
-            href={MAPS_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              marginTop: 10,
-              padding: "7px 14px",
-              borderRadius: "var(--radius-control)",
-              background: "rgba(255,255,255,0.1)",
-              border: "1px solid rgba(255,255,255,0.2)",
-              color: "#FFFFFF",
-              fontSize: 12,
-              fontWeight: 700,
-              textDecoration: "none",
-            }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" />
-            </svg>
-            Ver no Google Maps
-          </a>
-
-          <h4 style={{ color: "#FFFFFF", fontSize: 13, fontWeight: 700, margin: "22px 0 14px" }}>
-            Depósito e Expedição
-          </h4>
-          <p style={{ margin: 0, lineHeight: 1.6 }}>
-            Travessa Adelino Berto, 26 – Vila Rezende
-            <br />
-            Piracicaba - SP – Brasil – CEP 13405-363
-          </p>
-        </div>
+        {marca.endereco ? (
+          <div style={{ maxWidth: 340 }}>
+            <h4 style={{ color: "#FFFFFF", fontSize: 15, fontWeight: 700, marginBottom: 14 }}>
+              Endereço
+            </h4>
+            <p style={{ margin: 0, lineHeight: 1.6 }}>{marca.endereco}</p>
+            {marca.mapsUrl ? (
+              <a
+                href={marca.mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  marginTop: 10,
+                  padding: "7px 14px",
+                  borderRadius: "var(--radius-control)",
+                  background: "rgba(255,255,255,0.1)",
+                  border: "1px solid rgba(255,255,255,0.2)",
+                  color: "#FFFFFF",
+                  fontSize: 14,
+                  fontWeight: 700,
+                  textDecoration: "none",
+                }}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" />
+                </svg>
+                Ver no Google Maps
+              </a>
+            ) : null}
+          </div>
+        ) : null}
 
         <div>
-          <h4 style={{ color: "#FFFFFF", fontSize: 13, fontWeight: 700, marginBottom: 14 }}>
+          <h4 style={{ color: "#FFFFFF", fontSize: 15, fontWeight: 700, marginBottom: 14 }}>
             Contato
           </h4>
-          <p style={{ margin: 0 }}>contato@nuvemdepapel.com.br</p>
-          <p style={{ margin: "6px 0 0" }}>
-            <a
-              href={WHATSAPP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: "#FFFFFF", textDecoration: "none", fontWeight: 700 }}
-            >
-              +55 19 99363-1145
-            </a>
-          </p>
+          {marca.email ? <p style={{ margin: 0 }}>{marca.email}</p> : null}
+          {marca.whatsappUrl ? (
+            <p style={{ margin: "6px 0 0" }}>
+              <a
+                href={marca.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: "#FFFFFF", textDecoration: "none", fontWeight: 700 }}
+              >
+                {marca.telefone}
+              </a>
+            </p>
+          ) : marca.telefone ? (
+            <p style={{ margin: "6px 0 0" }}>{marca.telefone}</p>
+          ) : null}
 
-          <h4 style={{ color: "#FFFFFF", fontSize: 13, fontWeight: 700, margin: "22px 0 12px" }}>
+          <h4 style={{ color: "#FFFFFF", fontSize: 15, fontWeight: 700, margin: "22px 0 12px" }}>
             Redes sociais
           </h4>
           <div style={{ display: "flex", gap: 10 }}>
@@ -262,15 +283,15 @@ export function Footer() {
           margin: "40px auto 0",
           paddingTop: 20,
           borderTop: "1px solid rgba(255,255,255,0.12)",
-          fontSize: 11,
+          fontSize: 14,
           color: "rgba(255,255,255,0.55)",
           textAlign: "center",
           lineHeight: 1.7,
         }}
       >
-        © 2026 Nuvem de Papel — CR Comércio e Exportação LTDA
-        <br />
-        CNPJ: 49.163.008/0001-68 — Nome fantasia: Nuvem de Papel
+        © {new Date().getFullYear()} {marca.nome}
+        {marca.razaoSocial && marca.razaoSocial !== marca.nome ? ` — ${marca.razaoSocial}` : ""}
+        {marca.cnpj ? ` — CNPJ: ${marca.cnpj}` : ""}
       </div>
     </footer>
   );

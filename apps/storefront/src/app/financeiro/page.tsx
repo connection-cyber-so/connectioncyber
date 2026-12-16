@@ -14,7 +14,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Financeiro — Nuvem de Papel",
+  title: "Financeiro",
   description: "Contas a receber, liquidações e faturamento por canal.",
 };
 
@@ -27,7 +27,7 @@ export default async function FinanceiroPage() {
 
   const admin = createAdminClient();
   const [meuRes, parcelasRes, pagarRes, liqRes, pedidosRes, custosRes, dreRes] = await Promise.all([
-    admin.from("profiles").select("role, status").eq("id", user.id).maybeSingle(),
+    admin.from("varejo_profiles").select("role, status").eq("user_id", user.id).maybeSingle(),
     admin
       .from("financial_installments")
       .select(
@@ -46,7 +46,7 @@ export default async function FinanceiroPage() {
       .select("amount, created_at")
       .gte("created_at", new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString()),
     admin
-      .from("orders")
+      .from("varejo_orders")
       .select("channel, total_amount, created_at")
       .gte("created_at", new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString())
       // mesmo corte de FATURAMENTO do diario (0022/0023): cancelado sai,
@@ -55,9 +55,9 @@ export default async function FinanceiroPage() {
       .not("status", "in", "(cancelado,aguardando_pagamento)")
       .limit(2000),
     admin
-      .from("order_items")
+      .from("varejo_order_items")
       .select(
-        "total, quantity, orders!inner(created_at, status), catalog_items(item_commercial_data(cost_price))"
+        "total, quantity, orders:varejo_orders!inner(created_at, status), catalog_items(item_commercial_data(cost_price))"
       )
       // mesmo recorte da receita acima (30 dias + faturamento): sem isto a
       // margem subtraia custo de pedido que a receita ja tinha excluido - ou

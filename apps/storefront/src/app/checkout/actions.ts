@@ -157,6 +157,51 @@ function validarEndereco(e: EnderecoInput): string | null {
   return null;
 }
 
+const JANELA_PEDIDO_REPETIDO_MS = 10 * 60 * 1000;
+
+async function pedidoRepetido(
+  admin: ReturnType<typeof createAdminClient>,
+  userId: string,
+  alvo: {
+    porId: Map<string, number>;
+    total: number;
+    frete: number;
+    pagamento: string;
+    cep: string;
+    numero: string;
+  }
+): Promise<{ id: string; initPoint: string | null } | null> {
+  const desde = new Date(Date.now() - JANELA_PEDIDO_REPETIDO_MS).toISOString();
+  const { data } = await admin
+    .from("varejo_orders")
+    .select(
+      "id, total_amount, frete, payment_method, mp_init_point, address_snapshot, order_items:varejo_order_items(item_id, quantity)"
+    )
+    .eq("tenant_id", getCurrentTenantId())
+    .eq("user_id", userId)
+    .eq("origem", "loja")
+    .eq("status", "aguardando_pagamento")
+    .gte("created_at", desde)
+    .order("created_at", { ascending: false })
+    .limit(5);
+
+  const centavos = (v: unknown) => Math.round(Number(v ?? 0) * 100);
+  for (const p of data ?? []) {
+    const end = (p.address_snapshot ?? {}) as { cep?: string; numero?: string };
+    const itens = (p.order_items ?? []) as { item_id: string; quantity: number }[];
+    const mesmo =
+      centavos(p.total_amount) === centavos(alvo.total) &&
+      centavos(p.frete) === centavos(alvo.frete) &&
+      p.payment_method === alvo.pagamento &&
+      (end.cep ?? "") === alvo.cep &&
+      String(end.numero ?? "").trim() === String(alvo.numero ?? "").trim() &&
+      itens.length === alvo.porId.size &&
+      itens.every((i) => alvo.porId.get(i.item_id) === Number(i.quantity));
+    if (mesmo) return { id: p.id as string, initPoint: (p.mp_init_point as string | null) ?? null };
+  }
+  return null;
+}
+
 export async function finalizarCheckout(input: {
   itens: { item_id: string; qty: number }[];
   pagamento: "pix" | "cartao" | "boleto";
@@ -202,9 +247,9 @@ export async function finalizarCheckout(input: {
 
   // canal de precificação: revenda ativa compra no atacado (F6)
   const { data: meuPerfil } = await supabase
-    .from("profiles")
+    .from("varejo_profiles")
     .select("role, status")
-    .eq("id", user.id)
+    .eq("user_id", user.id)
     .maybeSingle();
   const canal: "varejo" | "atacado" =
     meuPerfil?.status === "ativo" && meuPerfil.role === "revenda" ? "atacado" : "varejo";
@@ -371,9 +416,32 @@ export async function finalizarCheckout(input: {
     total = Math.round((total + freteValor) * 100) / 100;
   }
 
+  // 4.9) pedido em dobro (17/11/2026): em produção nasceram 2 pedidos
+  // iguais com 10 s de diferença (b148275d/a4afd4f1 — clique duplo ou volta
+  // do MP e novo "Confirmar"). Cada um reservava estoque e mandava e-mail.
+  // Se o MESMO cliente tem pedido idêntico (itens, total, frete, pagamento,
+  // CEP/número) aguardando pagamento há menos de 10 min, devolve esse pedido
+  // e o mesmo link de pagamento em vez de criar outro.
+  const repetido = await pedidoRepetido(admin, user.id, {
+    porId,
+    total,
+    frete: freteValor,
+    pagamento: input.pagamento,
+    cep: snapshot.cep,
+    numero: snapshot.numero,
+  });
+  if (repetido && (repetido.initPoint || !mpConfigurado())) {
+    return {
+      ok: true,
+      pedidoId: repetido.id,
+      initPoint: repetido.initPoint,
+      aviso: repetido.initPoint ? undefined : "Este pedido já estava registrado.",
+    };
+  }
+
   // 5) pedido + itens (transação via ordem de escrita; RLS deny-all + service_role)
   const { data: pedido, error: erroPedido } = await admin
-    .from("orders")
+    .from("varejo_orders")
     .insert({
       tenant_id: getCurrentTenantId(),
       customer_id: clienteRes.id,
@@ -395,7 +463,7 @@ export async function finalizarCheckout(input: {
     return { ok: false, erro: `Falha ao criar pedido: ${erroPedido?.message ?? "desconhecida"}` };
   }
 
-  const { error: erroItens } = await admin.from("order_items").insert(
+  const { error: erroItens } = await admin.from("varejo_order_items").insert(
     linhas.map((l) => ({
       tenant_id: getCurrentTenantId(),
       order_id: pedido.id,
@@ -409,7 +477,7 @@ export async function finalizarCheckout(input: {
   );
   if (erroItens) {
     // compensação: não deixa pedido sem itens
-    await admin.from("orders").delete().eq("id", pedido.id);
+    await admin.from("varejo_orders").delete().eq("id", pedido.id);
     return { ok: false, erro: `Falha ao registrar itens: ${erroItens.message}` };
   }
 
@@ -420,7 +488,7 @@ export async function finalizarCheckout(input: {
     p_order_id: pedido.id,
   });
   if (erroReserva) {
-    await admin.from("orders").delete().eq("id", pedido.id);
+    await admin.from("varejo_orders").delete().eq("id", pedido.id);
     const m = /ESTOQUE_INSUFICIENTE: reserva \(([0-9a-f-]{36})\)/i.exec(erroReserva.message ?? "");
     const linha = m ? linhas.find((l) => l.item_id === m[1]) : undefined;
     return {
@@ -476,7 +544,7 @@ export async function finalizarCheckout(input: {
       // mp_init_point persistido (0036): a régua de recuperação de carrinho
       // abandonado usa este link no e-mail — antes só ficava em memoria aqui.
       await admin
-        .from("orders")
+        .from("varejo_orders")
         .update({ mp_preference_id: pref.preferenceId, mp_init_point: pref.initPoint })
         .eq("id", pedido.id);
     } else {

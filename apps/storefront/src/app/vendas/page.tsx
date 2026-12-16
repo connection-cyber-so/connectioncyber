@@ -19,7 +19,7 @@ import type { LinhaComissao, Vendedor } from "@/app/vendas/actions";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Vendas — Nuvem de Papel",
+  title: "Vendas",
   description: "Pedidos de venda, funil de documentos, expedição e notas fiscais.",
 };
 
@@ -53,7 +53,7 @@ export default async function VendasPage() {
     comRes,
   ] = await Promise.all([
     admin
-      .from("orders")
+      .from("varejo_orders")
       .select(
         "id, status, channel, total_amount, created_at, origem, etapa, pedido_numero, venda_numero, cancelado_em, frete, payment_method, seller_id, customers(id, name, email, documento, uf)"
       )
@@ -61,7 +61,7 @@ export default async function VendasPage() {
       .order("created_at", { ascending: false })
       .limit(200),
     admin
-      .from("order_items")
+      .from("varejo_order_items")
       .select("order_id, sku, name, unit_price, quantity, total")
       .eq("tenant_id", getCurrentTenantId())
       .limit(1000),
@@ -76,12 +76,12 @@ export default async function VendasPage() {
     admin
       .from("nfe_emissoes")
       .select(
-        "id, tipo, numero, serie, status, created_at, natureza_operacao, cfop, destinatario, frete, itens, totais, dados_adicionais, chave, protocolo, recibo, motivo, order:orders(id, customers(name)), purchase_order:purchase_orders(id, code, suppliers(name))"
+        "id, tipo, numero, serie, status, created_at, natureza_operacao, cfop, destinatario, frete, itens, totais, dados_adicionais, chave, protocolo, recibo, motivo, order:varejo_orders(id, customers(name)), purchase_order:purchase_orders(id, code, suppliers(name))"
       )
       .eq("tenant_id", getCurrentTenantId())
       .order("numero", { ascending: false })
       .limit(200),
-    admin.from("profiles").select("role, status").eq("id", user.id).maybeSingle(),
+    admin.from("varejo_profiles").select("role, status").eq("user_id", user.id).maybeSingle(),
     admin
       .from("tenant_company")
       .select("razao_social, fantasia, cnpj, email, endereco")
@@ -89,7 +89,7 @@ export default async function VendasPage() {
       .maybeSingle(),
     // funil (VD-02): pedidos em aberto
     admin
-      .from("orders")
+      .from("varejo_orders")
       .select("id, total_amount", { count: "exact" })
       .eq("tenant_id", getCurrentTenantId())
       .eq("etapa", "pedido")
@@ -97,16 +97,18 @@ export default async function VendasPage() {
       .limit(5000),
     // funil: vendas (etapa venda) - "a faturar" = sem nota ativa
     admin
-      .from("orders")
+      .from("varejo_orders")
       .select("id, total_amount", { count: "exact" })
       .eq("tenant_id", getCurrentTenantId())
       .eq("etapa", "venda")
       .is("cancelado_em", null)
+      // venda cancelada fora do app (status sem cancelado_em, ex.: V-4268)
+      .neq("status", "cancelado")
       .limit(5000),
     // funil: notas de saida (emitidas x rejeitadas) + quais vendas tem nota
     admin
       .from("nfe_emissoes")
-      .select("numero, status, totais, order:orders(id)")
+      .select("numero, status, totais, order:varejo_orders(id)")
       .eq("tenant_id", getCurrentTenantId())
       .eq("tipo", "saida")
       .order("numero", { ascending: false })
@@ -125,7 +127,7 @@ export default async function VendasPage() {
       .limit(500),
     // "Importar da loja" (secao 4): pagos da loja ainda sem numero P-
     admin
-      .from("orders")
+      .from("varejo_orders")
       .select("id, payment_method, customers(name, documento, uf)")
       .eq("tenant_id", getCurrentTenantId())
       .eq("origem", "loja")
@@ -177,7 +179,7 @@ export default async function VendasPage() {
       canal: o.channel,
       origem: (o.origem as string) ?? "erp",
       etapa: (o.etapa as string | null) ?? null,
-      cancelado: !!o.cancelado_em,
+      cancelado: !!o.cancelado_em || o.status === "cancelado",
       vendedorId: (o.seller_id as string | null) ?? null,
       pedidoNumero: (o.pedido_numero as string | null) ?? null,
       vendaNumero: (o.venda_numero as string | null) ?? null,

@@ -9,11 +9,12 @@ import {
   type ExtratoResumo,
   type LinhaExtrato,
 } from "@/components/financeiro/ConsoleConciliacao";
+import { getCurrentTenantId } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Conciliação bancária — Nuvem de Papel",
+  title: "Conciliação bancária",
   description: "Importação de extrato (OFX/CSV) e conciliação linha a linha.",
 };
 
@@ -27,18 +28,18 @@ export default async function ConciliacaoPage() {
   const admin = createAdminClient();
   const limiteCandidatos = new Date(Date.now() - 200 * 86400000).toISOString();
   const [meuRes, linhasRes, extratosRes, liqRes, despRes] = await Promise.all([
-    admin.from("profiles").select("role, status").eq("id", user.id).maybeSingle(),
+    admin.from("varejo_profiles").select("role, status").eq("user_id", user.id).maybeSingle(),
     admin
       .from("bank_linhas")
       .select("id, data, descricao, valor, status, ref_tipo, ref_id")
-      .eq("tenant_id", "00000000-0000-0000-0000-000000000001")
+      .eq("tenant_id", getCurrentTenantId())
       .order("data", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(500),
     admin
       .from("bank_extratos")
       .select("id, fonte, arquivo_nome, competencia, linhas_total, linhas_novas, created_at")
-      .eq("tenant_id", "00000000-0000-0000-0000-000000000001")
+      .eq("tenant_id", getCurrentTenantId())
       .order("created_at", { ascending: false })
       .limit(20),
     admin
@@ -46,7 +47,7 @@ export default async function ConciliacaoPage() {
       .select(
         "id, amount, method, type, created_at, parcela:financial_installments!inner(number, titulo:financial_titles!inner(code, direction))"
       )
-      .eq("tenant_id", "00000000-0000-0000-0000-000000000001")
+      .eq("tenant_id", getCurrentTenantId())
       .eq("type", "liquidacao")
       .neq("method", "dinheiro")
       .gte("created_at", limiteCandidatos)
@@ -55,7 +56,7 @@ export default async function ConciliacaoPage() {
     admin
       .from("expenses")
       .select("id, description, amount, paid_at")
-      .eq("tenant_id", "00000000-0000-0000-0000-000000000001")
+      .eq("tenant_id", getCurrentTenantId())
       .not("paid_at", "is", null)
       .order("paid_at", { ascending: false })
       .limit(300),

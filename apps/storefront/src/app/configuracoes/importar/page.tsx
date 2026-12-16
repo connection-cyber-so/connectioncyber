@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Configurações · Exportar/Importar Dados — Nuvem de Papel",
+  title: "Configurações · Exportar/Importar Dados",
   description: "Exporta dados e importa arquivos de fornecedores (XML).",
 };
 
@@ -21,9 +21,9 @@ export default async function ImportarPage() {
 
   const admin = createAdminClient();
   const meuRes = await admin
-    .from("profiles")
+    .from("varejo_profiles")
     .select("role, status")
-    .eq("id", user.id)
+    .eq("user_id", user.id)
     .maybeSingle();
 
   const meu = meuRes.data;

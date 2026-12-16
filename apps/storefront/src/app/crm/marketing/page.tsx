@@ -8,15 +8,15 @@ import {
   type AvaliacaoLinha,
   type MarketingStats,
 } from "@/components/marketing/ConsoleMarketing";
+import { getCurrentTenantId } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Marketing — Nuvem de Papel",
+  title: "Marketing",
   description: "Reativação de clientes e coleta de avaliações no Google.",
 };
 
-const TENANT = "00000000-0000-0000-0000-000000000001";
 
 export default async function MarketingPage() {
   const supabase = createClient();
@@ -26,16 +26,16 @@ export default async function MarketingPage() {
   if (!user) redirect("/login?next=/crm/marketing");
 
   const admin = createAdminClient();
-  const meuRes = await admin.from("profiles").select("role, status").eq("id", user.id).maybeSingle();
+  const meuRes = await admin.from("varejo_profiles").select("role, status").eq("user_id", user.id).maybeSingle();
   const meu = meuRes.data;
   if (!meu || meu.status !== "ativo" || !PAPEIS_GESTAO.includes(meu.role)) redirect("/crm");
 
   const [cfgRes, revRes] = await Promise.all([
-    admin.from("marketing_config").select("*").eq("tenant_id", TENANT).maybeSingle(),
+    admin.from("marketing_config").select("*").eq("tenant_id", getCurrentTenantId()).maybeSingle(),
     admin
       .from("review_requests")
       .select("id, order_id, enviado_em, link_clicado_em, reclamacao, resolvida, customer_id, customers(name, email)")
-      .eq("tenant_id", TENANT)
+      .eq("tenant_id", getCurrentTenantId())
       .order("enviado_em", { ascending: false })
       .limit(200),
   ]);

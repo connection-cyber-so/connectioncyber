@@ -24,9 +24,9 @@ async function gestorAtual(): Promise<{ id: string } | null> {
   } = await supabase.auth.getUser();
   if (!user) return null;
   const { data: profile } = await supabase
-    .from("profiles")
-    .select("id, role, status")
-    .eq("id", user.id)
+    .from("varejo_profiles")
+    .select("id:user_id, role, status")
+    .eq("user_id", user.id)
     .maybeSingle();
   if (!profile || profile.status !== "ativo" || !PAPEIS_GESTAO.includes(profile.role)) return null;
   return profile;

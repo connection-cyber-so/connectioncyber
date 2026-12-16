@@ -23,9 +23,9 @@ async function gestorAtual(): Promise<Gestor | null> {
   } = await supabase.auth.getUser();
   if (!user) return null;
   const { data: profile } = await supabase
-    .from("profiles")
-    .select("id, role, status")
-    .eq("id", user.id)
+    .from("varejo_profiles")
+    .select("id:user_id, role, status")
+    .eq("user_id", user.id)
     .maybeSingle();
   if (!profile || profile.status !== "ativo" || !PAPEIS_GESTAO.includes(profile.role)) {
     return null;
@@ -93,8 +93,8 @@ export async function criarUsuario(input: {
     return { ok: false, erro: erroAuth?.message ?? "Falha ao criar usuário no Auth." };
   }
 
-  const { error: erroProfile } = await admin.from("profiles").insert({
-    id: criado.user.id,
+  const { error: erroProfile } = await admin.from("varejo_profiles").insert({
+    user_id: criado.user.id,
     tenant_id: getCurrentTenantId(),
     email,
     full_name: fullName || null,
@@ -141,9 +141,9 @@ export async function alterarPapel(input: {
 
   const admin = createAdminClient();
   const { data: alvo } = await admin
-    .from("profiles")
-    .select("id, email, full_name, role, status")
-    .eq("id", input.userId)
+    .from("varejo_profiles")
+    .select("id:user_id, email, full_name, role, status")
+    .eq("user_id", input.userId)
     .maybeSingle();
   if (!alvo) return { ok: false, erro: "Usuário não encontrado." };
   if (alvo.role === "master" && gestor.role !== "master") {
@@ -152,9 +152,9 @@ export async function alterarPapel(input: {
   if (alvo.role === input.novoRole) return { ok: true };
 
   const { error } = await admin
-    .from("profiles")
+    .from("varejo_profiles")
     .update({ role: input.novoRole })
-    .eq("id", input.userId);
+    .eq("user_id", input.userId);
   if (error) return { ok: false, erro: `Falha ao alterar papel: ${error.message}` };
 
   const auditOk = await auditar(
@@ -186,9 +186,9 @@ export async function alternarStatus(input: {
 
   const admin = createAdminClient();
   const { data: alvo } = await admin
-    .from("profiles")
-    .select("id, email, full_name, role, status")
-    .eq("id", input.userId)
+    .from("varejo_profiles")
+    .select("id:user_id, email, full_name, role, status")
+    .eq("user_id", input.userId)
     .maybeSingle();
   if (!alvo) return { ok: false, erro: "Usuário não encontrado." };
   if (alvo.role === "master" && gestor.role !== "master") {
@@ -198,20 +198,20 @@ export async function alternarStatus(input: {
 
   if (input.novoStatus === "inativo" && alvo.role === "master") {
     const { count } = await admin
-      .from("profiles")
-      .select("id", { count: "exact", head: true })
+      .from("varejo_profiles")
+      .select("id:user_id", { count: "exact", head: true })
       .eq("role", "master")
       .eq("status", "ativo")
-      .neq("id", input.userId);
+      .neq("user_id", input.userId);
     if ((count ?? 0) === 0) {
       return { ok: false, erro: "É preciso manter ao menos um master ativo." };
     }
   }
 
   const { error } = await admin
-    .from("profiles")
+    .from("varejo_profiles")
     .update({ status: input.novoStatus })
-    .eq("id", input.userId);
+    .eq("user_id", input.userId);
   if (error) return { ok: false, erro: `Falha ao alterar status: ${error.message}` };
 
   // aprovação de pedido de revenda (F6) tem trilha propria

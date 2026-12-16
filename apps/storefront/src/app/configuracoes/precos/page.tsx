@@ -9,9 +9,9 @@ import { getCurrentTenantId } from "@/lib/tenant";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Configurações - Tabela de preços - Nuvem de Papel",
+  title: "Configurações - Tabela de preços",
   description:
-    "Preço por canal (varejo/atacado), por faixa de quantidade e com vigência.",
+    "Preço por canal (varejo/atacado/web), por faixa de quantidade e com vigência.",
 };
 
 type LinhaPreco = {
@@ -48,9 +48,9 @@ export default async function TabelaPrecosPage() {
       .order("sku", { ascending: true })
       .limit(400),
     admin
-      .from("profiles")
-      .select("id, role, status")
-      .eq("id", user.id)
+      .from("varejo_profiles")
+      .select("id:user_id, role, status")
+      .eq("user_id", user.id)
       .maybeSingle(),
   ]);
 

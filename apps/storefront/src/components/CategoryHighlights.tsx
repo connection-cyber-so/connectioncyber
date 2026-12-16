@@ -19,7 +19,7 @@ const CATEGORIES = [
   },
   {
     title: "Presentes & Acessórios",
-    description: "Itens especiais de papelaria e presentes.",
+    description: "Itens especiais e presentes.",
     bg: "var(--lilac-100)",
     fg: "var(--lilac-600)",
     icon: <path d="M20 12v9H4v-9M2 7h20v5H2V7ZM12 22V7M12 7a2.5 2.5 0 1 1 2.5-2.5A2.5 2.5 0 0 1 12 7ZM12 7a2.5 2.5 0 1 0-2.5-2.5A2.5 2.5 0 0 0 12 7Z" />,

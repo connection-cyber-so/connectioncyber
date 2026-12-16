@@ -27,9 +27,9 @@ async function exigirGestor(): Promise<
 
   const admin = createAdminClient();
   const { data: perfil } = await admin
-    .from("profiles")
+    .from("varejo_profiles")
     .select("role, status")
-    .eq("id", user.id)
+    .eq("user_id", user.id)
     .maybeSingle();
   if (!perfil || perfil.status !== "ativo" || !PAPEIS_GESTAO.includes(perfil.role)) {
     return { erro: "Sem permissão para operar a cobrança." };

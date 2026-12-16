@@ -8,7 +8,7 @@ import { PAPEIS_GESTAO } from "@/lib/rbac";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Configurações · Auditoria — Nuvem de Papel",
+  title: "Configurações · Auditoria",
   description: "Trilha de auditoria: quem fez o quê e quando.",
 };
 
@@ -27,9 +27,9 @@ export default async function AuditoriaPage() {
       .order("created_at", { ascending: false })
       .limit(200),
     admin
-      .from("profiles")
+      .from("varejo_profiles")
       .select("role, status")
-      .eq("id", user.id)
+      .eq("user_id", user.id)
       .maybeSingle(),
   ]);
 
@@ -45,7 +45,7 @@ export default async function AuditoriaPage() {
 
   let emails = new Map<string, string>();
   if (atores.length > 0) {
-    const { data } = await admin.from("profiles").select("id, email").in("id", atores);
+    const { data } = await admin.from("varejo_profiles").select("id:user_id, email").in("user_id", atores);
     emails = new Map((data ?? []).map((p) => [String(p.id), String(p.email)]));
   }
 

@@ -9,15 +9,15 @@ import {
   type EnvioLinha,
   type ReguaPasso,
 } from "@/components/financeiro/ConsoleCobranca";
+import { getCurrentTenantId } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Cobrança automática — Nuvem de Papel",
+  title: "Cobrança automática",
   description: "Régua de lembretes de títulos a receber por e-mail.",
 };
 
-const TENANT = "00000000-0000-0000-0000-000000000001";
 
 export default async function CobrancaPage() {
   const supabase = createClient();
@@ -33,18 +33,18 @@ export default async function CobrancaPage() {
   const janelaFim = iso(new Date(hoje.getTime() + 3 * 86400000));
 
   const [meuRes, reguasRes, parcelasRes, enviosRes] = await Promise.all([
-    admin.from("profiles").select("role, status").eq("id", user.id).maybeSingle(),
+    admin.from("varejo_profiles").select("role, status").eq("user_id", user.id).maybeSingle(),
     admin
       .from("cobranca_reguas")
       .select("id, dias, canal, ativo, texto")
-      .eq("tenant_id", TENANT)
+      .eq("tenant_id", getCurrentTenantId())
       .order("dias", { ascending: true }),
     admin
       .from("financial_installments")
       .select(
         "id, due_date, principal_amount, paid_amount, status, title_id, titulo:financial_titles!inner(code, customer_id)"
       )
-      .eq("tenant_id", TENANT)
+      .eq("tenant_id", getCurrentTenantId())
       .eq("status", "aberto")
       .gte("due_date", janelaInicio)
       .lte("due_date", janelaFim)
@@ -55,7 +55,7 @@ export default async function CobrancaPage() {
       .select(
         "id, canal, enviado_em, sucesso, erro, etapa_dias:cobranca_reguas(dias), installment_id"
       )
-      .eq("tenant_id", TENANT)
+      .eq("tenant_id", getCurrentTenantId())
       .order("enviado_em", { ascending: false })
       .limit(200),
   ]);

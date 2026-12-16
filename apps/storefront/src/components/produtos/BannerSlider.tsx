@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSemAnimacao } from "@/components/acessibilidade/useSemAnimacao";
 import type { ReactNode } from "react";
+import { PROMO_ICONS } from "@/components/produtos/PromoStrip";
+import { claro } from "@/lib/cores";
 
 type Slide = {
   tag: string;
@@ -12,6 +15,8 @@ type Slide = {
   tagBg: string;
   tagFg: string;
   icon: ReactNode;
+  // M56-G2: fotos da NDP não vieram; opcional até a loja ter as suas.
+  imagem?: string;
 };
 
 const SLIDES: Slide[] = [
@@ -19,64 +24,43 @@ const SLIDES: Slide[] = [
     tag: "Frete grátis",
     title: "Entrega grátis acima de R$ 199",
     text: "Seus materiais favoritos direto para casa, sem custo de frete.",
-    bg: "linear-gradient(120deg,#073B4C,#14607C)",
-    fg: "#FFFFFF",
-    tagBg: "#E084AC",
+    bg: `linear-gradient(120deg,${claro("#006BE1", 50)},${claro("#006BE1", 50)})`,
+    fg: "#0B2A4A",
+    tagBg: "#FC99D3",
     tagFg: "#FFFFFF",
-    icon: (
-      <>
-        <path d="M1.5 5h11v10H1.5z" />
-        <path d="M12.5 8.5H17l3.5 3.5V15h-8z" />
-        <circle cx="6" cy="17.5" r="2" />
-        <circle cx="16.5" cy="17.5" r="2" />
-        <line x1="3.5" y1="17.5" x2="4" y2="17.5" />
-        <line x1="18.5" y1="17.5" x2="20" y2="17.5" />
-      </>
-    ),
+    icon: PROMO_ICONS.truck,
   },
   {
     tag: "Clube",
-    title: "Clube Nuvem de Papel",
+    title: "Clube de assinatura",
     text: "Assinatura mensal com brindes, cupons e novidades em primeira mão.",
-    bg: "linear-gradient(120deg,#E084AC,#D06A97)",
+    bg: `linear-gradient(120deg,${claro("#FC99D3", 55)},${claro("#E9761C", 55)})`,
     fg: "#3A1526",
-    tagBg: "#073B4C",
+    tagBg: "#006BE1",
     tagFg: "#FFFFFF",
-    icon: (
-      <>
-        <path d="M20 12v9H4v-9" />
-        <rect x="2" y="7" width="20" height="5" />
-        <line x1="12" y1="21" x2="12" y2="7" />
-        <path d="M12 7a2.5 2.5 0 1 1 2.5-2.5A2.5 2.5 0 0 1 12 7Z" />
-        <path d="M12 7a2.5 2.5 0 1 0-2.5-2.5A2.5 2.5 0 0 0 12 7Z" />
-      </>
-    ),
+    icon: PROMO_ICONS.gift,
   },
   {
     tag: "Escolar 2027",
     title: "Coleção escolar completa",
     text: "Cadernos, canetas, mochilas e tudo para o ano letivo começar bem.",
-    bg: "linear-gradient(120deg,#2C9C48,#8FC9B8)",
-    fg: "#FFFFFF",
+    bg: `linear-gradient(120deg,${claro("#2C9C48", 50)},${claro("#8FC9B8", 55)})`,
+    fg: "#0F3B1E",
     tagBg: "#FFFFFF",
     tagFg: "#2C9C48",
-    icon: (
-      <>
-        <path d="M6 10a6 6 0 0 1 12 0v9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-9z" />
-        <path d="M9 10V7a3 3 0 0 1 6 0v3" />
-        <line x1="9.5" y1="15" x2="14.5" y2="15" />
-      </>
-    ),
+    icon: PROMO_ICONS.backpack,
   },
 ];
 
 export function BannerSlider() {
   const [slide, setSlide] = useState(0);
+  const semAnimacao = useSemAnimacao();
 
   useEffect(() => {
+    if (semAnimacao) return;
     const id = setInterval(() => setSlide((s) => (s + 1) % SLIDES.length), 4500);
     return () => clearInterval(id);
-  }, []);
+  }, [semAnimacao]);
 
   return (
     <section style={{ position: "relative", overflow: "hidden" }}>
@@ -90,38 +74,19 @@ export function BannerSlider() {
         {SLIDES.map((s) => (
           <div
             key={s.tag}
+            className="banner-slide"
             style={{
               minWidth: "100%",
               background: s.bg,
               color: s.fg,
-              padding: "52px 32px",
+              padding: "104px 64px",
               borderRadius: 18,
             }}
           >
-            <div
-              style={{
-                maxWidth: 1240,
-                margin: "0 auto",
-                padding: "0 32px",
-                display: "flex",
-                alignItems: "center",
-                gap: 28,
-              }}
-            >
-              <svg
-                width="72"
-                height="72"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={{ flexShrink: 0, opacity: 0.85 }}
-                aria-hidden="true"
-              >
-                {s.icon}
-              </svg>
+            <div className="banner-conteudo" style={{ display: "flex", alignItems: "center", gap: 28 }}>
+              {s.imagem ? (
+                <img src={s.imagem} alt="" width={96} height={96} style={{ width: 96, height: 96, borderRadius: 18, objectFit: "cover", flexShrink: 0 }} />
+              ) : null}
               <div>
                 <span
                   style={{
@@ -137,7 +102,7 @@ export function BannerSlider() {
                 >
                   {s.tag}
                 </span>
-                <h2 className="display" style={{ fontSize: 30, margin: "0 0 6px", color: s.fg }}>
+                <h2 className="display banner-titulo" style={{ fontSize: 30, margin: "0 0 6px", color: s.fg }}>
                   {s.title}
                 </h2>
                 <p style={{ margin: 0, opacity: 0.9, maxWidth: 520, fontSize: 15 }}>{s.text}</p>
@@ -168,7 +133,7 @@ export function BannerSlider() {
               borderRadius: "50%",
               border: "none",
               padding: 0,
-              background: i === slide ? "#E084AC" : "rgba(255,255,255,0.45)",
+              background: i === slide ? "#FC99D3" : "rgba(255,255,255,0.45)",
               cursor: "pointer",
             }}
           />

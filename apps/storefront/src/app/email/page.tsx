@@ -8,7 +8,7 @@ import { PAPEIS_GESTAO } from "@/lib/rbac";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "E-mail - Nuvem de Papel",
+  title: "E-mail",
   description: "Caixa de e-mail da empresa: entrada, enviados e composição.",
 };
 
@@ -22,9 +22,9 @@ export default async function EmailPage() {
   const admin = createAdminClient();
   const [meuRes, entradaRes, enviadosRes] = await Promise.all([
     admin
-      .from("profiles")
+      .from("varejo_profiles")
       .select("role, status")
-      .eq("id", user.id)
+      .eq("user_id", user.id)
       .maybeSingle(),
     admin
       .from("email_messages")

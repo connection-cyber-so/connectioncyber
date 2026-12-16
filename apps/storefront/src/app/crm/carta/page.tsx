@@ -4,15 +4,15 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { PAPEIS_GESTAO } from "@/lib/rbac";
 import { ConsoleCarta, type CartaLinha } from "@/components/crm/ConsoleCarta";
+import { getCurrentTenantId } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Carta da semana — Nuvem de Papel",
+  title: "Carta da semana",
   description: "Resumo com IA: o que melhorou, o que piorou e o que fazer, gerado sobre os números do seu painel.",
 };
 
-const TENANT = "00000000-0000-0000-0000-000000000001";
 
 type TextoCarta = {
   resumo: string;
@@ -32,9 +32,9 @@ export default async function CartaPage() {
 
   const admin = createAdminClient();
   const meu = await admin
-    .from("profiles")
+    .from("varejo_profiles")
     .select("role, status")
-    .eq("id", user.id)
+    .eq("user_id", user.id)
     .maybeSingle();
   const perfil = meu.data;
   if (!perfil || perfil.status !== "ativo" || !PAPEIS_GESTAO.includes(perfil.role)) redirect("/crm");
@@ -42,7 +42,7 @@ export default async function CartaPage() {
   const { data } = await admin
     .from("insight_cartas")
     .select("id, tipo, periodo_inicio, periodo_fim, texto, status, created_at")
-    .eq("tenant_id", TENANT)
+    .eq("tenant_id", getCurrentTenantId())
     .order("created_at", { ascending: false })
     .limit(30);
 

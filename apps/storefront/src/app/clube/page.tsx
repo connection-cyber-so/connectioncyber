@@ -3,11 +3,12 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentTenantId } from "@/lib/tenant";
 import { BotaoAssinar } from "@/components/clube/BotaoAssinar";
+import { getMarca } from "@/lib/marca";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Clube Nuvem de Papel - Assinatura",
+  title: "Clube de assinatura",
   description:
     "Assinatura mensal com desconto em todas as compras, frete gratis e brindes exclusivos.",
 };
@@ -29,6 +30,7 @@ function brl(v: number) {
 }
 
 export default async function ClubePage() {
+  const marca = await getMarca();
   const supabase = createClient();
   const {
     data: { user },
@@ -83,7 +85,7 @@ export default async function ClubePage() {
           Clube exclusivo
         </span>
         <h1 className="display" style={{ fontSize: 34, color: "#fff", margin: "0 0 12px" }}>
-          Clube Nuvem de Papel
+          Clube {marca.nome}
         </h1>
         <p style={{ fontSize: 16, color: "rgba(255,255,255,0.85)", maxWidth: 560, margin: "0 auto" }}>
           Assine por um valor mensal e ganhe desconto em todas as compras, frete gratis e um
@@ -94,7 +96,7 @@ export default async function ClubePage() {
             <Link
               href="/conta/assinatura"
               style={{
-                background: "var(--pink-600, #e084ac)",
+                background: "var(--pink-600, #FC99D3)",
                 color: "#fff",
                 padding: "12px 24px",
                 borderRadius: "var(--radius-control, 10px)",

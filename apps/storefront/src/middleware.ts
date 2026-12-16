@@ -1,13 +1,15 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
-import { permissaoDoModulo } from "@/lib/rbac";
+import { papelPermitidoNoModulo } from "@/lib/rbac";
 import { normalizeRequestHost, resolveTenantIdByHost, TENANT_HEADER } from "@/lib/tenant-host";
 
-// 1) Resolve o tenant pelo hostname e grava x-cc-tenant-id (apaga o que o cliente enviar).
-//    Host desconhecido → 404. Fail-closed.
+// 1) Resolve a empresa pelo endereço e grava x-cc-tenant-id (apaga o que o cliente enviar).
+//    Endereço desconhecido → 404. Fail-closed.
 // 2) Áreas privadas (/crm, /configuracoes, /pdv, /financeiro, /compras, /vendas, /portal,
-//    /email, /logistica): exige sessão Supabase Auth, perfil ativo e papel autorizado pelo
-//    módulo (RBAC - migrations 0004/0005/0009). Sem env de Supabase, bloqueia com 503.
+//    /email, /logistica): exige sessão Supabase Auth e uma linha ATIVA em varejo_profiles
+//    DESTA empresa (M56-G2, espelho NDP 0072), com papel autorizado pelo módulo (rbac.ts).
+//    Substitui a checagem pelo ERP (storefront_has_permission, 0061): as policies do
+//    espelho usam varejo_tem_papel, então o acesso segue a mesma fonte.
 
 const PRIVATE_PREFIXES = [
   "/crm",
@@ -42,7 +44,7 @@ export async function middleware(request: NextRequest) {
     return new NextResponse("Endereco nao associado a nenhuma empresa.", { status: 404 });
   }
 
-  // Cabeçalho do cliente é descartado: só o tenant resolvido pelo host segue adiante.
+  // Cabeçalho do cliente é descartado: só a empresa resolvida pelo endereço segue adiante.
   const requestHeaders = new Headers(request.headers);
   requestHeaders.delete(TENANT_HEADER);
   requestHeaders.set(TENANT_HEADER, tenantId);
@@ -76,18 +78,27 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(login);
   }
 
-  const permissao = permissaoDoModulo(request.nextUrl.pathname);
-  if (!permissao) {
-    return new NextResponse("Acesso restrito: modulo sem permissao mapeada.", { status: 403 });
+  // Policy varejo_profiles_le_proprio: o usuário só lê as próprias linhas.
+  // O filtro por empresa é obrigatório: a mesma pessoa pode estar em várias lojas.
+  const { data: perfil } = await supabase
+    .from("varejo_profiles")
+    .select("role, status")
+    .eq("user_id", user.id)
+    .eq("tenant_id", tenantId)
+    .maybeSingle();
+
+  if (!perfil) {
+    return new NextResponse("Acesso restrito: seu usuario nao faz parte da equipe desta empresa.", {
+      status: 403,
+    });
   }
 
-  const { data: autorizado } = await supabase.rpc("storefront_has_permission", {
-    p_tenant_id: tenantId,
-    p_permission_key: permissao,
-  });
+  if (perfil.status !== "ativo") {
+    return new NextResponse("Acesso restrito: perfil desativado.", { status: 403 });
+  }
 
-  if (autorizado !== true) {
-    return new NextResponse("Acesso restrito: seu acesso nao inclui este modulo nesta empresa.", {
+  if (!papelPermitidoNoModulo(request.nextUrl.pathname, perfil.role)) {
+    return new NextResponse("Acesso restrito: seu papel nao tem permissao neste modulo.", {
       status: 403,
     });
   }

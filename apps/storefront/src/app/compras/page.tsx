@@ -20,7 +20,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Compras — Nuvem de Papel",
+  title: "Compras",
   description: "Pedidos, notas de entrada, recebimento e pagamento (atacado).",
 };
 
@@ -135,7 +135,7 @@ export default async function ComprasPage() {
       .eq("tenant_id", getCurrentTenantId())
       .eq("active", true)
       .order("name", { ascending: true }),
-    admin.from("profiles").select("role, status").eq("id", user.id).maybeSingle(),
+    admin.from("varejo_profiles").select("role, status").eq("user_id", user.id).maybeSingle(),
     // NE-01/NE-02: distribuição DF-e (notas emitidas contra o CNPJ da loja)
     admin
       .from("nfe_recebidas")

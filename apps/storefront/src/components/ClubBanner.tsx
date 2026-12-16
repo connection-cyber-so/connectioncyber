@@ -34,7 +34,7 @@ export function ClubBanner() {
             Clube exclusivo
           </span>
           <h3 className="display" style={{ fontSize: 22, color: "var(--ink)", marginBottom: 6 }}>
-            Clube Nuvem de Papel
+            Clube de assinatura
           </h3>
           <p style={{ fontSize: 14, color: "var(--ink-soft)", maxWidth: 480, margin: 0 }}>
             Assinatura mensal com frete grátis, curadoria de novidades e benefícios exclusivos

@@ -1,120 +1,164 @@
-import { Fragment } from "react";
-import { getStoreProducts, type VarejoProduct } from "@/lib/products";
+import { Fragment, type ReactNode } from "react";
+import { getStoreProducts } from "@/lib/products";
+import { agruparPorGrupo } from "@/lib/categoriasProdutos";
+import { createClient } from "@/lib/supabase/server";
 import { BannerSlider } from "@/components/produtos/BannerSlider";
 import { CategoryCarousel } from "@/components/produtos/CategoryCarousel";
 import { PromoStrip, PROMO_ICONS } from "@/components/produtos/PromoStrip";
-import { PageHeader } from "@/components/admin/PageHeader";
+import { podeVerPainel } from "@/lib/painel";
+import { ehLancamento } from "@/lib/lancamento";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { CatalogoAdmin, type ItemCatalogoAdmin } from "@/components/catalogo/CatalogoAdmin";
+import { carregarGrupos } from "@/lib/gruposSetores";
+import { CamadasFundo } from "@/components/FundoRotativo";
+import { getMarca } from "@/lib/marca";
 
-const GROUP_DEFS: { title: string; test: RegExp }[] = [
-  { title: "Cadernos & agendas", test: /caderno|agenda|planner|fichari|bloco|bloqu/ },
-  { title: "Papelaria criativa", test: /criativ|adesiv|papel|arma|cola|tesoura|artesan|presente|acessor/ },
-  { title: "Material escolar", test: /escolar|l[áa]pis|caneta|material/ },
-];
+type LinhaCatalogo = {
+  id: string;
+  sku: string;
+  name: string;
+  category: string | null;
+  active: boolean;
+  grupo_pai: string | null;
+  em_oferta: boolean;
+  em_destaque: boolean;
+  lancamento_ate: string | null;
+  foto_url: string | null;
+  item_stock: unknown;
+  item_commercial_data: unknown;
+  item_prices: unknown;
+  item_images: unknown;
+};
 
-type Group = { title: string; items: VarejoProduct[] };
-
-function groupProducts(produtos: VarejoProduct[]): Group[] {
-  const groups: Group[] = GROUP_DEFS.map((g) => ({ title: g.title, items: [] }));
-  const extras: Group[] = [];
-
-  for (const p of produtos) {
-    const key = (p.category ?? "").toLowerCase();
-    const idx = GROUP_DEFS.findIndex((g) => g.test.test(key));
-    if (idx >= 0) {
-      groups[idx].items.push(p);
-    } else {
-      let extra = extras.find((e) => e.title === (p.category ?? "Outros"));
-      if (!extra) {
-        extra = { title: p.category ?? "Outros", items: [] };
-        extras.push(extra);
-      }
-      extra.items.push(p);
-    }
-  }
-
-  return [...groups.filter((g) => g.items.length > 0), ...extras];
+function primeiro<T>(v: unknown): T | null {
+  return Array.isArray(v) ? ((v[0] ?? null) as T | null) : ((v ?? null) as T | null);
 }
 
-export default async function ProdutosPage() {
-  const produtos = await getStoreProducts();
-  const groups = groupProducts(produtos);
+// Catálogo do painel: inclui inativos (a loja filtra; o admin vê tudo).
+async function carregarCatalogoAdmin(): Promise<ItemCatalogoAdmin[]> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("catalog_items")
+    .select(
+      "id, sku, name, category, active, grupo_pai, em_oferta, em_destaque, lancamento_ate, foto_url, item_stock(stock_available, stock_on_hand), item_commercial_data(min_stock), item_prices(price, min_quantity, valid_from, valid_until, channel), item_images(url, position)"
+    )
+    .order("sku", { ascending: true });
+  if (error) throw new Error(`Catálogo: ${error.message}`);
+  const agora = Date.now();
+  const linhas = (data ?? []) as unknown as LinhaCatalogo[];
+  return linhas.map((r) => {
+    const est = primeiro<{ stock_available: number; stock_on_hand: number }>(r.item_stock);
+    const com = primeiro<{ min_stock: number }>(r.item_commercial_data);
+    const imagens = (Array.isArray(r.item_images) ? r.item_images : []) as { url: string; position: number }[];
+    const precos = (Array.isArray(r.item_prices) ? r.item_prices : []) as {
+      price: number | string;
+      min_quantity: number;
+      valid_from: string;
+      valid_until: string | null;
+      channel: string;
+    }[];
+    const vigentes = precos
+      .filter(
+        (p) =>
+          p.channel === "varejo" &&
+          new Date(p.valid_from).getTime() <= agora &&
+          (!p.valid_until || new Date(p.valid_until).getTime() > agora)
+      )
+      .sort((a, b) => a.min_quantity - b.min_quantity);
+    return {
+      id: r.id,
+      sku: r.sku,
+      nome: r.name,
+      categoria: r.category,
+      ativo: r.active,
+      grupoPai: r.grupo_pai,
+      emOferta: r.em_oferta,
+      emDestaque: r.em_destaque,
+      // 0055: so a data ativa chega na tela (vencido = produto normal).
+      lancamentoAte: ehLancamento(r.lancamento_ate) ? String(r.lancamento_ate).slice(0, 10) : null,
+      foto: r.foto_url ?? imagens.find((i) => i.position === 0)?.url ?? null,
+      minimo: com ? Number(com.min_stock) : 0,
+      fisico: est ? Number(est.stock_on_hand) : null,
+      disponivel: est ? Number(est.stock_available) : null,
+      venda: vigentes[0] ? Number(vigentes[0].price) : null,
+    };
+  });
+}
 
-  const midBanners = [
-    {
-      variant: "pink" as const,
+// Blocos de ponta a ponta da tela (banner, setores e faixas de promocao)
+const PONTA_A_PONTA = {
+  width: "100vw",
+  marginLeft: "calc(50% - 50vw)",
+  padding: "0 56px",
+  boxSizing: "border-box" as const,
+};
+
+// Barra do topo sticky (2 linhas, ~118px) + respiro
+const OFFSET_SECAO = 130;
+
+export default async function ProdutosPage() {
+  // Operacional logado vê o catálogo administrativo dentro do menu lateral do painel;
+  // visitante e revenda seguem na loja.
+  if (await podeVerPainel()) {
+    const [itens, grupos] = await Promise.all([carregarCatalogoAdmin(), carregarGrupos(createAdminClient())]);
+    return <CatalogoAdmin itens={itens} grupos={grupos} />;
+  }
+  const marca = await getMarca();
+  // 0057: secoes por GRUPO do banco; o menu "Todas as Categorias" lista so os
+  // grupos com produto (sem "Outros"), com o icone de cada um.
+  const [produtos, grupos] = await Promise.all([getStoreProducts(), carregarGrupos(createClient())]);
+  const groups = agruparPorGrupo(produtos, grupos);
+
+  const midBanners: Record<number, { variant: "pink" | "green"; icon: ReactNode; imagem?: string; title: string; text: string; tag: string }> = {
+    1: {
+      variant: "pink",
       icon: PROMO_ICONS.scissors,
       title: "Armaria & criatividade",
       text: "Cola, tesoura, papel colorido e muito mais.",
       tag: "Ver tudo",
     },
-    {
-      variant: "green" as const,
+    3: {
+      variant: "green",
       icon: PROMO_ICONS.backpack,
       title: "Escolar 2027",
       text: "Tudo para o ano letivo com preços de lançamento.",
       tag: "40% OFF",
     },
-  ];
+  };
 
   return (
-    <main style={{ paddingBottom: 72 }}>
-      <section style={{ maxWidth: 1240, margin: "0 auto", padding: "40px 32px 24px" }}>
-        <PageHeader
-          titulo="Produtos"
-          subtitulo={<>{produtos.length} produtos no catálogo — direto do banco de dados.</>}
-          voltarPara="/"
-        />
-      </section>
-
-      {/* banners na MESMA largura dos catálogos (pedido do cliente) */}
-      <div style={{ maxWidth: 1240, margin: "0 auto", padding: "0 32px" }}>
+    <main className="fundo-rotativo" style={{ paddingBottom: 72, overflowX: "clip" }}>
+      <CamadasFundo />
+      {/* 19/11/2026: menu antigo (barra fixa + "Todas as Categorias") removido -
+          o menu de setores agora mora na barra do topo. O banner comeca
+          logo abaixo da barra (sticky, ja ocupa espaco no fluxo). */}
+      <div className="faixa-carrossel" style={{ ...PONTA_A_PONTA, paddingTop: 18 }}>
         <BannerSlider />
       </div>
 
-      {groups.length === 0 && (
-        <p style={{ maxWidth: 1240, margin: "0 auto", padding: "34px 32px 0", color: "var(--ink-soft)" }}>
-          Nenhum produto encontrado.
-        </p>
-      )}
-
       {groups.map((group, i) => (
-        <Fragment key={group.title}>
-          <div
-            style={{
-              maxWidth: 1240,
-              margin: "0 auto",
-              padding: i === 0 ? "34px 32px 0" : "18px 32px 0",
-            }}
-          >
-            <CategoryCarousel title={group.title} products={group.items} />
+        <Fragment key={group.slug}>
+          <div id={group.slug} className="faixa-carrossel" style={{ ...PONTA_A_PONTA, padding: i === 0 ? "34px 56px 0" : "18px 56px 0", scrollMarginTop: OFFSET_SECAO }}>
+            <CategoryCarousel title={group.title} icone={group.icone} products={group.items} cor={group.cor} corTitulo={group.corTitulo} intensidadeCor={10} encaixar />
           </div>
-          {i < groups.length - 1 && midBanners[i] && (
-            <div style={{ maxWidth: 1240, margin: "0 auto", padding: "0 32px" }}>
+          {midBanners[i] && (
+            <div className="faixa-carrossel" style={PONTA_A_PONTA}>
               <PromoStrip {...midBanners[i]} />
             </div>
           )}
         </Fragment>
       ))}
 
-      <section style={{ maxWidth: 1240, margin: "0 auto", padding: "38px 32px 14px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      <div className="faixa-carrossel" style={{ ...PONTA_A_PONTA, paddingTop: 38 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "0 22px" }}>
           <h2 className="display" style={{ fontSize: 23 }}>
             Promoções imperdíveis
           </h2>
           <span style={{ flex: 1, height: 2, background: "var(--pink-300)", borderRadius: 2 }} />
         </div>
-      </section>
+      </div>
 
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: 14,
-          maxWidth: 1240,
-          margin: "0 auto",
-          padding: "0 32px",
-        }}
-      >
+      <div className="faixa-carrossel" style={{ ...PONTA_A_PONTA, display: "flex", flexDirection: "column", gap: 14, paddingTop: 14 }}>
         <PromoStrip
           variant="navy"
           icon={PROMO_ICONS.truck}
@@ -125,7 +169,7 @@ export default async function ProdutosPage() {
         <PromoStrip
           variant="pink"
           icon={PROMO_ICONS.gift}
-          title="Clube Nuvem de Papel"
+          title={`Clube ${marca.nome}`}
           text="Assinatura mensal com brindes e descontos exclusivos."
           tag="Assine já"
         />

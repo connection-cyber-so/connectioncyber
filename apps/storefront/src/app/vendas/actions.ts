@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentTenantId } from "@/lib/tenant";
 import { PAPEIS_GESTAO } from "@/lib/rbac";
-import { documentoValido } from "@/lib/documento";
+import { cnpjValido, cpfValido, documentoValido } from "@/lib/documento";
 import {
   montarChave44,
   montarXmlNfe,
@@ -98,9 +98,9 @@ async function exigirGestao(): Promise<
 
   const admin = createAdminClient();
   const { data: perfil } = await admin
-    .from("profiles")
+    .from("varejo_profiles")
     .select("role, status")
-    .eq("id", user.id)
+    .eq("user_id", user.id)
     .maybeSingle();
   if (!perfil || perfil.status !== "ativo" || !PAPEIS_GESTAO.includes(perfil.role)) {
     return { erro: "Sem permissão para emitir notas fiscais." };
@@ -535,7 +535,7 @@ export async function cancelarNfe(notaId: string): Promise<ResultadoNfe> {
   const ev = await cancelarEvento({
     chave: nota.chave ?? "",
     ambiente: nota.ambiente ?? "homologacao",
-    motivo: "Cancelamento pelo painel Nuvem de Papel",
+    motivo: "Cancelamento pelo painel da loja",
     protocolo: nota.protocolo ?? "",
     uf: ((emp?.endereco as { uf?: string } | null)?.uf ?? "").trim(),
     cnpjEmitente: (emp?.cnpj ?? "").replace(/\D/g, ""),
@@ -620,7 +620,7 @@ async function criarEntregaAposAutorizacao(
     if (existente) return;
 
     const { data: pedido } = await admin
-      .from("orders")
+      .from("varejo_orders")
       .select("channel, frete, origem")
       .eq("id", nota.order_id)
       .maybeSingle();
@@ -697,7 +697,7 @@ export async function cancelarPedido(orderId: string): Promise<Resultado> {
   const { userId, admin } = acesso;
 
   const { data: pedido } = await admin
-    .from("orders")
+    .from("varejo_orders")
     .select("id, etapa, cancelado_em")
     .eq("id", orderId)
     .eq("tenant_id", getCurrentTenantId())
@@ -709,7 +709,7 @@ export async function cancelarPedido(orderId: string): Promise<Resultado> {
   }
 
   const { data: upd, error } = await admin
-    .from("orders")
+    .from("varejo_orders")
     .update({ cancelado_em: new Date().toISOString() })
     .eq("id", orderId)
     .is("cancelado_em", null)
@@ -727,6 +727,78 @@ export async function cancelarPedido(orderId: string): Promise<Resultado> {
   });
   revalidatePath("/vendas");
   return { ok: true, msg: "Pedido cancelado — aparece como Cancelado na lista." };
+}
+
+// Cancelar venda manual (0054 - 17/11/2026). A RPC sale_cancel desfaz tudo
+// numa transacao: estorno do que foi pago (sai do caixa), titulo e parcelas
+// cancelados, estoque devolvido, entrega que nao saiu vira 'devolvido' e o
+// gatilho da 0023 estorna receita e CMV. Ela mesma grava o audit_log
+// 'venda.cancelar'. Editar venda nao existe (diario imutavel): cancela e
+// registra outra. PDV e loja ficam de fora por enquanto (gaveta/MP).
+const ERROS_CANCELAR_VENDA: Record<string, string> = {
+  MOTIVO_INVALIDO: "Informe o motivo do cancelamento (5 a 500 caracteres).",
+  VENDA_NAO_ENCONTRADA: "Venda não encontrada.",
+  NAO_E_VENDA: "Só vendas podem ser canceladas aqui — pedido usa o botão Cancelar.",
+  VENDA_ENTREGUE: "Venda já entregue não pode ser cancelada.",
+  ENTREGA_EM_TRANSITO:
+    "A entrega está em trânsito. Registre uma ocorrência na Expedição antes de cancelar.",
+};
+
+function erroCancelarVenda(mensagem: string): string {
+  if (mensagem.startsWith("NOTA_FISCAL_ATIVA")) {
+    const numero = mensagem.split(":")[1]?.trim();
+    return `Esta venda tem a nota fiscal${numero ? ` nº ${numero}` : ""} ativa. Cancele a nota antes.`;
+  }
+  if (mensagem.startsWith("ORIGEM_NAO_SUPORTADA")) {
+    return "Por enquanto só a venda manual pode ser cancelada aqui (PDV e loja ainda não).";
+  }
+  return ERROS_CANCELAR_VENDA[mensagem] ?? `Falha ao cancelar: ${mensagem}`;
+}
+
+export async function cancelarVendaManual(orderId: string, motivo: string): Promise<Resultado> {
+  if (!UUID.test(orderId ?? "")) return { ok: false, erro: "Venda inválida." };
+  const texto = String(motivo ?? "").trim();
+  if (texto.length < 5 || texto.length > 500) {
+    return { ok: false, erro: ERROS_CANCELAR_VENDA.MOTIVO_INVALIDO };
+  }
+  const acesso = await exigirGestao();
+  if ("erro" in acesso) return { ok: false, erro: acesso.erro };
+  const { userId, admin } = acesso;
+
+  const { data: venda } = await admin
+    .from("varejo_orders")
+    .select("id, etapa, origem, status")
+    .eq("id", orderId)
+    .eq("tenant_id", getCurrentTenantId())
+    .maybeSingle();
+  if (!venda) return { ok: false, erro: ERROS_CANCELAR_VENDA.VENDA_NAO_ENCONTRADA };
+  if (venda.status === "cancelado") return { ok: false, erro: "Venda já cancelada." };
+
+  const { data, error } = await admin.rpc("sale_cancel", {
+    p_order_id: orderId,
+    p_motivo: texto,
+    p_actor: userId,
+  });
+  if (error) return { ok: false, erro: erroCancelarVenda(error.message) };
+
+  const r = (data ?? {}) as {
+    venda_numero?: string | null;
+    valor_estornado?: number;
+    parcelas_canceladas?: number;
+  };
+  const estornado = Number(r.valor_estornado ?? 0);
+  const partes = [
+    estornado > 0
+      ? `${estornado.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} estornado do caixa`
+      : null,
+    "estoque devolvido",
+    r.parcelas_canceladas ? `${r.parcelas_canceladas} parcela(s) cancelada(s)` : null,
+  ].filter(Boolean);
+
+  revalidatePath("/vendas");
+  revalidatePath("/financeiro");
+  const numero = r.venda_numero ? ` ${r.venda_numero}` : "";
+  return { ok: true, msg: `Venda${numero} cancelada: ${partes.join(", ")}.` };
 }
 
 // EN-02..EN-04 + AV-02: proximo passo da linha da entrega. Postar exige
@@ -748,7 +820,7 @@ export async function avancarEntrega(entregaId: string): Promise<Resultado> {
   const { data: entrega } = await admin
     .from("entregas")
     .select(
-      "id, order_id, status, rastreio, transportadora, orders(id, venda_numero, pedido_numero, customers(name, email))"
+      "id, order_id, status, rastreio, transportadora, orders:varejo_orders(id, venda_numero, pedido_numero, customers(name, email))"
     )
     .eq("id", entregaId)
     .eq("tenant_id", getCurrentTenantId())
@@ -896,7 +968,7 @@ export async function registrarOcorrencia(entregaId: string, texto: string): Pro
 
   const { data: entrega } = await admin
     .from("entregas")
-    .select("id, status, orders(id, venda_numero, pedido_numero, customers(name, email))")
+    .select("id, status, orders:varejo_orders(id, venda_numero, pedido_numero, customers(name, email))")
     .eq("id", entregaId)
     .eq("tenant_id", getCurrentTenantId())
     .maybeSingle();
@@ -1226,7 +1298,7 @@ export async function definirVendedorPedido(
   }
 
   const { data, error } = await admin
-    .from("orders")
+    .from("varejo_orders")
     .update({ seller_id: vendedorId })
     .eq("id", pedidoId)
     .eq("tenant_id", getCurrentTenantId())
@@ -1291,6 +1363,9 @@ export type EntradaVendaManual = {
   clienteExistenteId: string | null;
   clienteNovo: ClienteNovoManual | null;
   entrega: EntregaManual | null; // null = retira no balcao
+  // CPF/CNPJ impresso no comprovante NAO fiscal (0061). Vazio = recibo simples.
+  // Fica so no pedido (orders.documento_cupom), nunca no cadastro do cliente.
+  documentoCupom?: string | null;
 };
 
 export type ResultadoVendaManual =
@@ -1298,7 +1373,24 @@ export type ResultadoVendaManual =
   | { ok: false; erro: string };
 
 const METODOS_MANUAL = ["dinheiro", "pix", "debito", "cartao", "boleto", "fiado"];
+// Boleto e fiado: regra da venda sem cadastro ainda a confirmar com o Joaquim
+// (24/11/2026) - continuam exigindo cliente identificado (a RPC 0061 tambem recusa).
+const METODOS_EXIGEM_CLIENTE = ["boleto", "fiado"];
 const CANAIS_MANUAL = ["varejo", "atacado"];
+
+// Codigos de erro da RPC manual_register_sale traduzidos para o operador.
+function traduzirErroVendaManual(msg: string): string {
+  if (msg.includes("BALCAO_AUSENTE")) {
+    return "Cliente balcão não encontrado no cadastro. Avise o suporte.";
+  }
+  if (msg.includes("CLIENTE_OBRIGATORIO_PRAZO")) {
+    return "Boleto e fiado exigem cliente identificado.";
+  }
+  if (msg.includes("DOCUMENTO_CUPOM_INVALIDO")) {
+    return "CPF/CNPJ do comprovante inválido.";
+  }
+  return `Falha ao registrar a venda: ${msg}`;
+}
 
 function somenteDigitos(v: string): string {
   return (v ?? "").replace(/\D/g, "");
@@ -1339,11 +1431,28 @@ export async function registrarVendaManual(
     }
   }
 
-  // cliente: existente OU criacao rapida (os dois nao, e pelo menos um)
+  // cliente: existente, criacao rapida ou NENHUM (= consumidor final balcao,
+  // igual ao PDV: a RPC 0061 usa o cliente balcao@ do tenant, sem criar nada).
   const temExistente = UUID.test(entrada?.clienteExistenteId ?? "");
   const novo = entrada?.clienteNovo ?? null;
-  if (!temExistente && !novo) {
-    return { ok: false, erro: "Escolha um cliente ou cadastre um novo." };
+  if (temExistente && novo) {
+    return { ok: false, erro: "Escolha um cliente OU cadastre um novo, não os dois." };
+  }
+  const consumidorFinal = !temExistente && !novo;
+  if (consumidorFinal && METODOS_EXIGEM_CLIENTE.includes(entrada.metodo)) {
+    return { ok: false, erro: "Boleto e fiado exigem cliente identificado." };
+  }
+
+  // CPF/CNPJ no comprovante: opcional, so digitos, DV conferido aqui (o banco
+  // confere so o formato 11/14).
+  const docCupom = somenteDigitos(String(entrada?.documentoCupom ?? ""));
+  if (docCupom) {
+    const ok =
+      (docCupom.length === 11 && cpfValido(docCupom)) ||
+      (docCupom.length === 14 && cnpjValido(docCupom));
+    if (!ok) {
+      return { ok: false, erro: "CPF/CNPJ do comprovante inválido: confira os dígitos." };
+    }
   }
   let clienteNovo: ClienteNovoManual | null = null;
   if (novo) {
@@ -1422,14 +1531,16 @@ export async function registrarVendaManual(
         }
       : null,
     p_idempotency_key: crypto.randomUUID(),
+    p_documento_cupom: docCupom || null,
   });
-  if (error) return { ok: false, erro: `Falha ao registrar a venda: ${error.message}` };
+  if (error) return { ok: false, erro: traduzirErroVendaManual(error.message) };
 
   const res = data as {
     order_id?: string;
     total?: number;
     entrega_id?: string | null;
     duplicate?: boolean;
+    consumidor_final?: boolean;
   };
   const orderId = String(res?.order_id ?? "");
   const total = Number(res?.total ?? 0);
@@ -1448,6 +1559,8 @@ export async function registrarVendaManual(
       itens: itens.length,
       entrega: !!res?.entrega_id,
       duplicate: !!res?.duplicate,
+      consumidor_final: res?.consumidor_final ?? consumidorFinal,
+      documento_cupom: docCupom || null,
     },
   });
 

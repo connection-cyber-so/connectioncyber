@@ -15,7 +15,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "PDV — Nuvem de Papel",
+  title: "PDV",
   description: "Frente de caixa: abertura, vendas, suprimento/sangria e fechamento.",
 };
 
@@ -40,7 +40,7 @@ export default async function PdvPage() {
       )
       .eq("active", true)
       .order("name", { ascending: true }),
-    admin.from("profiles").select("role, status").eq("id", user.id).maybeSingle(),
+    admin.from("varejo_profiles").select("role, status").eq("user_id", user.id).maybeSingle(),
     // CX-09: resumo do último turno fechado para o formulário de abertura
     admin
       .from("caixa_sessions")
@@ -80,13 +80,13 @@ export default async function PdvPage() {
         .eq("session_id", sessao.id)
         .order("created_at", { ascending: false }),
       admin
-        .from("orders")
+        .from("varejo_orders")
         .select("payment_method, total_amount")
         .eq("caixa_sessao_id", sessao.id),
       admin
-        .from("profiles")
+        .from("varejo_profiles")
         .select("full_name")
-        .eq("id", sessaoBruta.operator_id)
+        .eq("user_id", sessaoBruta.operator_id)
         .maybeSingle(),
     ]);
     sessao.operador = String(opRes.data?.full_name ?? "");

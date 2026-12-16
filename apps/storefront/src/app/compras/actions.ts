@@ -50,9 +50,9 @@ async function gestaoAtual(): Promise<Gestor | null> {
   } = await supabase.auth.getUser();
   if (!user) return null;
   const { data: profile } = await supabase
-    .from("profiles")
-    .select("id, role, status")
-    .eq("id", user.id)
+    .from("varejo_profiles")
+    .select("id:user_id, role, status")
+    .eq("user_id", user.id)
     .maybeSingle();
   if (!profile || profile.status !== "ativo" || !PAPEIS_GESTAO.includes(profile.role)) {
     return null;
@@ -180,8 +180,8 @@ export async function criarFornecedor(input: {
   if (emailUsuario) {
     if (!ehEmail(emailUsuario)) return { ok: false, erro: "E-mail do usuário inválido." };
     const { data: vinculado } = await admin
-      .from("profiles")
-      .select("id, role")
+      .from("varejo_profiles")
+      .select("id:user_id, role")
       .eq("email", emailUsuario)
       .maybeSingle();
     if (!vinculado) return { ok: false, erro: "Usuário fornecedor não encontrado (crie-o em Usuários)." };
@@ -323,9 +323,9 @@ export async function criarPedidoCompra(input: {
   let destinoFornecedor = fornecedor.contact_email;
   if (!destinoFornecedor && fornecedor.user_id) {
     const { data: perfil } = await admin
-      .from("profiles")
+      .from("varejo_profiles")
       .select("email")
-      .eq("id", fornecedor.user_id)
+      .eq("user_id", fornecedor.user_id)
       .maybeSingle();
     destinoFornecedor = perfil?.email ?? null;
   }
@@ -699,9 +699,9 @@ export async function enviarPedidoFornecedor(compraId: string): Promise<Resultad
   let destino = forn?.contact_email ?? null;
   if (!destino && forn?.user_id) {
     const { data: perfil } = await admin
-      .from("profiles")
+      .from("varejo_profiles")
       .select("email")
-      .eq("id", forn.user_id)
+      .eq("user_id", forn.user_id)
       .maybeSingle();
     destino = perfil?.email ?? null;
   }

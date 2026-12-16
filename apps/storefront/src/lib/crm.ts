@@ -144,7 +144,7 @@ export async function getCrmSummary(): Promise<CrmSummary> {
   const [ordersRes, customersRes, campaignsRes, parcelasRes, caixaRes, entregasRes, estoqueRes, skusRes] =
     await Promise.all([
       supabase
-        .from("orders")
+        .from("varejo_orders")
         .select("id, status, total_amount, created_at, customer_id, customers(name, tier)")
         .eq("tenant_id", tenantId)
         .order("created_at", { ascending: false })

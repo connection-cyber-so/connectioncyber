@@ -8,6 +8,7 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentTenantId } from "@/lib/tenant";
+import { getMarca } from "@/lib/marca";
 import { enviarEmail } from "@/lib/email";
 
 export type ResumoRegua = {
@@ -21,7 +22,6 @@ export type ResumoRegua = {
 
 type Regua = { id: string; dias: number; canal: string; ativo: boolean; texto: string };
 
-const EMPRESA = "Nuvem de Papel";
 
 function escaparHtml(valor: string): string {
   return valor
@@ -48,18 +48,20 @@ function preencher(
   return texto.replace(/\{(\w+)\}/g, (_m, chave: string) => vars[chave] ?? "");
 }
 
-function montarHtml(corpo: string): string {
+function montarHtml(corpo: string, empresa: string): string {
   const linhas = escaparHtml(corpo).replace(/\n/g, "<br>");
   return (
     '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#2D2A32">' +
     `<p>${linhas}</p>` +
     '<p style="color:#8A8296;font-size:12px;margin-top:24px">' +
-    `${EMPRESA} — esta é uma mensagem automática. Para falar com uma pessoa, responda este e-mail.</p>` +
+    `${escaparHtml(empresa)} — esta é uma mensagem automática. Para falar com uma pessoa, responda este e-mail.</p>` +
     "</div>"
   );
 }
 
 export async function executarReguaCobranca(): Promise<ResumoRegua> {
+  // M56-G2: nome da loja do endereço, não mais fixo da Nuvem de Papel.
+  const EMPRESA = (await getMarca()).nome;
   const admin = createAdminClient();
   const tenantId = getCurrentTenantId();
   const hoje = new Date();
@@ -176,7 +178,7 @@ export async function executarReguaCobranca(): Promise<ResumoRegua> {
     const corpo = preencher(etapa.texto, vars);
     const assunto = `${EMPRESA} — ${vars.descricao}, ${vars.valor}`;
 
-    const r = await enviarEmail(cliente.email, assunto, montarHtml(corpo), {
+    const r = await enviarEmail(cliente.email, assunto, montarHtml(corpo, EMPRESA), {
       fonte: "system",
       relatedEntity: "financial_installments",
       relatedId: l.id,

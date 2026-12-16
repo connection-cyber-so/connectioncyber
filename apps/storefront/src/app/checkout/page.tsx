@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { checkoutAberto } from "@/lib/checkout";
 import { CheckoutForm } from "@/components/checkout/CheckoutForm";
+import { CadastroBasicoForm } from "@/components/checkout/CadastroBasicoForm";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Checkout — Nuvem de Papel",
+  title: "Checkout",
   description: "Confirme itens, endereço e forma de pagamento.",
 };
 
@@ -29,7 +29,11 @@ export default async function CheckoutPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/login?next=/checkout");
+
+  // Visitante sem login: mostrar form de cadastro básico (Opção C)
+  if (!user) {
+    return <CadastroBasicoForm />;
+  }
 
   if (!checkoutAberto()) {
     return (
@@ -63,13 +67,13 @@ export default async function CheckoutPage() {
       .from("addresses")
       .select("id, recipient_name, cep, logradouro, numero, complemento, bairro, cidade, uf")
       .order("created_at", { ascending: false }),
-    supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
+    supabase.from("varejo_profiles").select("full_name").eq("user_id", user.id).maybeSingle(),
   ]);
 
   return (
     <CheckoutForm
       enderecos={(enderecos ?? []) as EnderecoSalvo[]}
-      nomePadrao={perfil?.full_name ?? ""}
+      nomePadrao={perfil?.full_name ?? (user.user_metadata?.full_name as string | undefined) ?? ""}
       email={user.email ?? ""}
     />
   );

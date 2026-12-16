@@ -3,14 +3,15 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useMarca } from "@/components/marca/MarcaProvider";
 
 // Menu lateral do painel (substitui a barra superior AdminMenu):
 //   * Painel CRM e o primeiro item (pedido do cliente 30/09);
 //   * grupos ("Vendas" reúne PDV + Vendas Detalhada);
 //   * Cadastros FECHADO por padrao - o clique abre os modulos (Clientes,
 //     Produtos, Fornecedores, Revendas); "Empresa" mora no Configuracoes;
-//   * rodapé com a engrenagem "Configurações" (Empresa, Usuários, Clube,
-//     Auditoria) e apenas Sair (o botão "Ver loja" foi removido).
+//   * depois de Publicações: risco, engrenagem "Configurações" (Empresa,
+//     Usuários, Clube, Auditoria...), quem está logado e Sair (21/11/2026).
 // Os ícones são os mesmos da barra antiga para não mudar a linguagem visual.
 
 type Sub = { tela: string; label: string };
@@ -218,6 +219,15 @@ const CONFIG: Link[] = [
     ),
   },
   {
+    href: "/configuracoes/setores",
+    label: "Setores e menu",
+    icon: (
+      <>
+        <path d="M4 6h16M4 12h16M4 18h10" />
+      </>
+    ),
+  },
+  {
     href: "/configuracoes/marketplaces",
     label: "Marketplaces",
     icon: (
@@ -253,6 +263,15 @@ const CONFIG: Link[] = [
   },
 ];
 
+const PAPEL_ROTULO: Record<string, string> = {
+  master: "Master",
+  gerente: "Gerente",
+  operador: "Operador",
+  vendedor: "Vendedor",
+  fornecedor: "Fornecedor",
+  revenda: "Revenda",
+};
+
 // link ativo: casa o caminho base e, quando o link aponta para uma tela
 // especifica (?tela=), exige que a tela atual seja aquela.
 function linkAtivo(link: Link, pathname: string, telaAtual: string): boolean {
@@ -279,6 +298,7 @@ function Item({ link, pathname, telaAtual }: { link: Link; pathname: string; tel
 }
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
+  const marca = useMarca();
   const pathname = usePathname() ?? "";
   const searchParams = useSearchParams();
   const telaAtual = searchParams?.get("tela") ?? "cliente";
@@ -299,6 +319,27 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     }
   }, [pathname, telaAtual]);
 
+  // 21/11/2026: quem esta logado aparece embaixo de Configuracoes.
+  const [usuario, setUsuario] = useState<{ nome: string; papel: string } | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      const sb = createClient();
+      const {
+        data: { user },
+      } = await sb.auth.getUser();
+      if (!user || !vivo) return;
+      const { data } = await sb.from("varejo_profiles").select("full_name, role").eq("user_id", user.id).maybeSingle();
+      if (!vivo) return;
+      const nome = String(data?.full_name ?? "").trim() || user.email || "Usuário";
+      const papel = PAPEL_ROTULO[String(data?.role ?? "")] ?? String(data?.role ?? "");
+      setUsuario({ nome, papel });
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
   async function sair() {
     await createClient().auth.signOut();
     window.location.href = "/login";
@@ -309,15 +350,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <aside className="admin-side">
         <div className="admin-side-inner">
           <div className="admin-brand">
-            <svg width="26" height="26" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-              <path
-                d="M10 27c-4.4 0-8-3.6-8-8 0-4.1 3.1-7.5 7.1-7.9C10.4 7 14.6 4 19.5 4c5.6 0 10.3 3.9 11.4 9.1 4.3.6 7.6 4.3 7.6 8.7 0 4.9-3.9 8.8-8.8 8.8H10z"
-                fill="var(--pink-600)"
-              />
-            </svg>
+            {marca.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={marca.logoUrl} alt="" className="admin-brand-logo" />
+            ) : null}
             <span>
               <span className="admin-brand-name">
-                Nuvem de Papel
+                {marca.nome}
               </span>
               <span className="admin-brand-sub">Painel</span>
             </span>
@@ -381,50 +420,58 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 {gi < GRUPOS.length - 1 && <div className="admin-gap" />}
               </div>
             ))}
-          </nav>
 
-          <button
-            type="button"
-            className={configAberto ? "admin-gear admin-gear--on" : "admin-gear"}
-            aria-expanded={configAberto}
-            aria-controls="admin-config-sub"
-            onClick={() => setConfigAberto((v) => !v)}
-          >
-            <svg {...ICONE_PADRAO} width={17} height={17}>
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
-            </svg>
-            <span className="admin-gear-label">Configurações</span>
-            <svg
-              className="gear-chevron"
-              width={14}
-              height={14}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2.2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+            {/* 21/11/2026 (pedido do Joaquim): depois de Publicações vem um risco,
+                Configurações, quem está logado e Sair - na sequência do menu. */}
+            <div className="admin-divisor" aria-hidden="true" />
+            <button
+              type="button"
+              className={configAberto ? "admin-gear admin-gear--on" : "admin-gear"}
+              aria-expanded={configAberto}
+              aria-controls="admin-config-sub"
+              onClick={() => setConfigAberto((v) => !v)}
             >
-              <polyline points="9 18 15 12 9 6" />
-            </svg>
-          </button>
+              <svg {...ICONE_PADRAO} width={17} height={17}>
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+              </svg>
+              <span className="admin-gear-label">Configurações</span>
+              <svg
+                className="gear-chevron"
+                width={14}
+                height={14}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </button>
 
-          {configAberto && (
-            <div className="admin-sub" id="admin-config-sub">
-              {CONFIG.map((link) => (
-                <Item
-                  key={link.tela ? `${link.href}?tela=${link.tela}` : link.href}
-                  link={link}
-                  pathname={pathname}
-                  telaAtual={telaAtual}
-                />
-              ))}
-            </div>
-          )}
+            {configAberto && (
+              <div className="admin-sub" id="admin-config-sub">
+                {CONFIG.map((link) => (
+                  <Item
+                    key={link.tela ? `${link.href}?tela=${link.tela}` : link.href}
+                    link={link}
+                    pathname={pathname}
+                    telaAtual={telaAtual}
+                  />
+                ))}
+              </div>
+            )}
 
-          <div className="admin-foot">
+            {usuario && (
+              <div className="admin-usuario">
+                <span className="admin-usuario-nome">{usuario.nome}</span>
+                {usuario.papel && <span className="admin-usuario-papel">{usuario.papel}</span>}
+              </div>
+            )}
+
             <button type="button" className="admin-sair" onClick={sair}>
               <svg {...ICONE_PADRAO} width={14} height={14}>
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -433,7 +480,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               </svg>
               Sair
             </button>
-          </div>
+          </nav>
         </div>
       </aside>
 

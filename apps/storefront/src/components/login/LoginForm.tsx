@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useMarca } from "@/components/marca/MarcaProvider";
+import { PAPEIS } from "@/lib/rbac";
+import { BotaoGoogle } from "@/components/login/BotaoGoogle";
 
 // Aceita apenas caminhos internos (evita open redirect via ?next=).
 function destinoPadrao(): string {
@@ -10,13 +13,62 @@ function destinoPadrao(): string {
   return "/crm";
 }
 
-// A decisão de acesso fica no middleware: ele checa a permissão do ERP
-// (storefront_has_permission) para o módulo pedido. Aqui só autenticamos.
+// Revenda compra no /produtos; fornecedor vai ao proprio portal. Areas
+// privadas seguem o ?next= do middleware.
+function destinoParaPapel(role: string): string {
+  if (role === "revenda") return "/produtos";
+  if (role === "fornecedor") return "/portal/fornecedor";
+  return destinoPadrao();
+}
+
+// Cliente da loja (conta criada no checkout) nao tem linha em profiles. Antes
+// este form o deslogava com "Perfil sem acesso" e ele nunca mais entrava
+// (14/11/2026). Agora vai para a area dele; o ?next= so vale se for da loja —
+// as areas da equipe seguem barradas pelo middleware (exige profile ativo).
+function destinoCliente(): string {
+  const raw = new URLSearchParams(window.location.search).get("next");
+  if (raw && (raw.startsWith("/conta") || raw.startsWith("/checkout") || raw.startsWith("/corporativo"))) return raw;
+  return "/conta/pedidos";
+}
+
 export function LoginForm() {
+  const marca = useMarca();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const [mostrarSenha, setMostrarSenha] = useState(false);
+  // destino do Google: calculado no cliente (window) para nao divergir na hidratacao
+  const [destinoGoogle, setDestinoGoogle] = useState("/conta");
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("erro") === "google") setErro("Não foi possível entrar com o Google. Tente de novo ou use e-mail e senha.");
+    const raw = q.get("next");
+    if (raw && (raw.startsWith("/conta") || raw.startsWith("/checkout") || raw.startsWith("/corporativo"))) setDestinoGoogle(raw);
+  }, []);
+
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) return;
+      const { data: profile } = await supabase
+        .from("varejo_profiles")
+        .select("role, status")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (!profile) {
+        window.location.replace(destinoCliente());
+        return;
+      }
+      if (
+        profile.status === "ativo" &&
+        PAPEIS.includes(profile.role)
+      ) {
+        window.location.replace(destinoParaPapel(profile.role));
+      }
+    });
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -24,7 +76,7 @@ export function LoginForm() {
     setCarregando(true);
 
     const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
+    const { data: entrou, error } = await supabase.auth.signInWithPassword({ email, password: senha });
 
     if (error) {
       setErro("E-mail ou senha inválidos.");
@@ -32,7 +84,32 @@ export function LoginForm() {
       return;
     }
 
-    window.location.replace(destinoPadrao());
+    const { data: profile } = await supabase
+      .from("varejo_profiles")
+      .select("role, status")
+      .eq("user_id", entrou.user.id)
+      .maybeSingle();
+
+    if (profile && profile.status === "pendente") {
+      await supabase.auth.signOut();
+      setErro("Cadastro em análise — aguarde aprovação.");
+      setCarregando(false);
+      return;
+    }
+
+    if (!profile) {
+      window.location.replace(destinoCliente());
+      return;
+    }
+
+    if (profile.status !== "ativo" || !PAPEIS.includes(profile.role)) {
+      await supabase.auth.signOut();
+      setErro("Perfil sem acesso a esta área.");
+      setCarregando(false);
+      return;
+    }
+
+    window.location.replace(destinoParaPapel(profile.role));
   }
 
   return (
@@ -42,50 +119,26 @@ export function LoginForm() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: "var(--bg-cotton)",
+        background: "transparent",
         padding: "40px 24px",
       }}
     >
-      <div
-        style={{
-          width: "100%",
-          maxWidth: 420,
-          background: "var(--bg-cloud)",
-          border: "1px solid var(--border)",
-          borderRadius: 16,
-          boxShadow: "var(--shadow-soft)",
-          overflow: "hidden",
-        }}
-      >
-        <div
-          style={{
-            background: "linear-gradient(180deg, #073B4C 0%, #0A4E63 100%)",
-            padding: "28px 32px",
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-          }}
-        >
-          <svg width="34" height="34" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-            <path
-              d="M10 27c-4.4 0-8-3.6-8-8 0-4.1 3.1-7.5 7.1-7.9C10.4 7 14.6 4 19.5 4c5.6 0 10.3 3.9 11.4 9.1 4.3.6 7.6 4.3 7.6 8.7 0 4.9-3.9 8.8-8.8 8.8H10z"
-              fill="#FFD166"
-            />
-          </svg>
-          <div>
-            <div className="display" style={{ color: "#FFFFFF", fontSize: 18 }}>
-              Nuvem de Papel
-            </div>
-            <div style={{ color: "rgba(255,255,255,0.65)", fontSize: 12 }}>
-              Área restrita — acesso operacional
-            </div>
-          </div>
-        </div>
+      <div className="login-vidro">
+        <a href="/" aria-label={`${marca.nome} - início`} className="login-vidro-topo">
+          {marca.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={marca.logoUrl} alt={marca.nome} style={{ height: 64, width: "auto" }} />
+          ) : (
+            <span className="display" style={{ fontSize: 24, color: "#000" }}>{marca.nome}</span>
+          )}
+          <div style={{ color: "#000", fontSize: 13, fontWeight: 600 }}>Clientes e equipe</div>
+        </a>
 
         <form onSubmit={handleSubmit} style={{ padding: "28px 32px 32px" }}>
+          <BotaoGoogle destino={destinoGoogle} />
           <label
             htmlFor="email"
-            style={{ display: "block", fontSize: 13, fontWeight: 700, color: "var(--navy)", marginBottom: 6 }}
+            style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#000", marginBottom: 6 }}
           >
             E-mail
           </label>
@@ -99,7 +152,7 @@ export function LoginForm() {
             style={{
               width: "100%",
               padding: "12px 14px",
-              border: "1.5px solid var(--border)",
+              border: "1.5px solid #FC99D3", background: "rgba(255,255,255,0.75)",
               borderRadius: 10,
               fontSize: 15,
               fontFamily: "'Open Sans', sans-serif",
@@ -110,28 +163,50 @@ export function LoginForm() {
 
           <label
             htmlFor="senha"
-            style={{ display: "block", fontSize: 13, fontWeight: 700, color: "var(--navy)", marginBottom: 6 }}
+            style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#000", marginBottom: 6 }}
           >
             Senha
           </label>
-          <input
-            id="senha"
-            type="password"
-            required
-            autoComplete="current-password"
-            value={senha}
-            onChange={(e) => setSenha(e.target.value)}
-            style={{
-              width: "100%",
-              padding: "12px 14px",
-              border: "1.5px solid var(--border)",
-              borderRadius: 10,
-              fontSize: 15,
-              fontFamily: "'Open Sans', sans-serif",
-              marginBottom: 18,
-              outline: "none",
-            }}
-          />
+          <div style={{ position: "relative", marginBottom: 18 }}>
+            <input
+              id="senha"
+              type={mostrarSenha ? "text" : "password"}
+              required
+              autoComplete="current-password"
+              value={senha}
+              onChange={(e) => setSenha(e.target.value)}
+              style={{
+                width: "100%",
+                padding: "12px 64px 12px 14px",
+                border: "1.5px solid #FC99D3", background: "rgba(255,255,255,0.75)",
+                borderRadius: 10,
+                fontSize: 15,
+                fontFamily: "'Open Sans', sans-serif",
+                outline: "none",
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => setMostrarSenha((v) => !v)}
+              aria-label={mostrarSenha ? "Ocultar senha" : "Mostrar senha"}
+              aria-pressed={mostrarSenha}
+              style={{
+                position: "absolute",
+                right: 8,
+                top: "50%",
+                transform: "translateY(-50%)",
+                background: "none",
+                border: "none",
+                padding: "6px 8px",
+                cursor: "pointer",
+                color: "#000",
+                fontSize: 13,
+                fontWeight: 700,
+              }}
+            >
+              {mostrarSenha ? "Ocultar" : "Mostrar"}
+            </button>
+          </div>
 
           {erro && (
             <p
@@ -152,12 +227,11 @@ export function LoginForm() {
           <button
             type="submit"
             disabled={carregando}
+            className="login-vidro-botao"
             style={{
               width: "100%",
-              background: "var(--pink-600)",
-              color: "#FFFFFF",
+              color: "#000",
               padding: "14px",
-              border: "none",
               borderRadius: 999,
               fontWeight: 700,
               fontSize: 15,
@@ -168,8 +242,8 @@ export function LoginForm() {
             {carregando ? "Entrando…" : "Entrar"}
           </button>
 
-          <p style={{ fontSize: 12, color: "var(--ink-soft)", textAlign: "center", margin: "18px 0 0" }}>
-            Acesso exclusivo da equipe Nuvem de Papel.
+          <p style={{ fontSize: 12, color: "#000", textAlign: "center", margin: "18px 0 0" }}>
+            Ainda não tem conta? Ela é criada ao finalizar sua primeira compra.
           </p>
         </form>
       </div>

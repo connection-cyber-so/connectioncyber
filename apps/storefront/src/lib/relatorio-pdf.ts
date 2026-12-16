@@ -24,7 +24,8 @@ const LARGURAS: Record<string, (number | "auto")[]> = {
 
 export async function gerarRelatorioPdf(
   dados: RelatorioDados,
-  tipo: string
+  tipo: string,
+  loja: string
 ): Promise<{ ok: boolean; erro?: string }> {
   if (!dados.ok || !dados.colunas || !dados.arquivo) {
     return { ok: false, erro: dados.erro ?? "Relatório sem dados." };
@@ -51,7 +52,7 @@ export async function gerarRelatorioPdf(
     doc.setFontSize(9);
     doc.setTextColor(110, 110, 110);
     if (dados.subtitulo) doc.text(dados.subtitulo, margem, 56);
-    doc.text(`Nuvem de Papel · emitido em ${new Date().toLocaleString("pt-BR")}`, margem, 68);
+    doc.text(`${loja} · emitido em ${new Date().toLocaleString("pt-BR")}`, margem, 68);
 
     // linha de separação
     doc.setDrawColor(200, 200, 200);

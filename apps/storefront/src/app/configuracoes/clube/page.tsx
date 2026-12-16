@@ -9,7 +9,7 @@ import { getCurrentTenantId } from "@/lib/tenant";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Configurações - Clube - Nuvem de Papel",
+  title: "Configurações - Clube",
   description: "Planos mensais do Clube de assinantes (preço, desconto e benefícios).",
 };
 
@@ -28,9 +28,9 @@ export default async function ClubeConfigPage() {
       .eq("tenant_id", getCurrentTenantId())
       .order("sort"),
     admin
-      .from("profiles")
-      .select("id, role, status")
-      .eq("id", user.id)
+      .from("varejo_profiles")
+      .select("id:user_id, role, status")
+      .eq("user_id", user.id)
       .maybeSingle(),
   ]);
 

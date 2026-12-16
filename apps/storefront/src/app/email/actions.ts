@@ -19,9 +19,9 @@ async function gestorAtual(): Promise<{ id: string; role: string } | null> {
   if (!user) return null;
   const admin = createAdminClient();
   const { data } = await admin
-    .from("profiles")
+    .from("varejo_profiles")
     .select("role, status")
-    .eq("id", user.id)
+    .eq("user_id", user.id)
     .maybeSingle();
   if (!data || data.status !== "ativo" || !PAPEIS_GESTAO.includes(data.role)) return null;
   return { id: user.id, role: data.role };

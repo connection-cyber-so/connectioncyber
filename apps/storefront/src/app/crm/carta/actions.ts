@@ -45,9 +45,9 @@ async function exigirGestor(): Promise<
 
   const admin = createAdminClient();
   const { data: perfil } = await admin
-    .from("profiles")
+    .from("varejo_profiles")
     .select("role, status")
-    .eq("id", user.id)
+    .eq("user_id", user.id)
     .maybeSingle();
   if (!perfil || perfil.status !== "ativo" || !PAPEIS_GESTAO.includes(perfil.role)) {
     return { erro: "Sem permissão para gerar a carta." };
@@ -105,7 +105,7 @@ export async function gerarCartaAgora(
   // e-mail best-effort (só se Resend configurado); não quebra a geração
   let emailMsg = "";
   try {
-    const envio = await enviarEmail(emailAvisos(), cartaAssunto(tipo, inicio, fim), cartaHtml(r.carta, tipo, inicio, fim), {
+    const envio = await enviarEmail(await emailAvisos(), cartaAssunto(tipo, inicio, fim), cartaHtml(r.carta, tipo, inicio, fim), {
       fonte: "system",
       relatedEntity: "insight_cartas",
       relatedId: linha.id,
@@ -171,6 +171,6 @@ function cartaHtml(
     listaHtml("Atenção", texto.atencao),
     listaHtml("Faltam dados", texto.faltam_dados),
     acoes,
-    '<p style="color:#8A8296;font-size:12px;margin-top:24px">Nuvem de Papel — mensagem automática. Os números vêm do seu painel; a IA só escreve o texto.</p>',
+    '<p style="color:#8A8296;font-size:12px;margin-top:24px">Mensagem automática. Os números vêm do seu painel; a IA só escreve o texto.</p>',
   ].join("");
 }

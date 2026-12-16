@@ -13,9 +13,9 @@ export async function podeVerPainel(): Promise<boolean> {
   if (!user) return false;
 
   const { data: perfil } = await supabase
-    .from("profiles")
+    .from("varejo_profiles")
     .select("role, status")
-    .eq("id", user.id)
+    .eq("user_id", user.id)
     .maybeSingle();
 
   return !!perfil && perfil.status === "ativo" && PAPEIS_OPERACIONAIS.includes(perfil.role);

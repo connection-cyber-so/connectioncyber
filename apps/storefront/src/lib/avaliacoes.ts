@@ -49,7 +49,7 @@ export async function executarAvaliacoes(): Promise<ResumoAvaliacoes> {
 
   // 1. pedidos entregues, antigos o bastante, sem review_request
   const { data: entregues, error: erro } = await admin
-    .from("orders")
+    .from("varejo_orders")
     .select("id, customer_id, created_at")
     .eq("tenant_id", tenantId)
     .eq("status", "entregue")

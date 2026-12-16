@@ -4,19 +4,22 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { PAPEIS_GESTAO } from "@/lib/rbac";
 import { getCurrentTenantId } from "@/lib/tenant";
+import { carregarGrupos, tituloGrupo } from "@/lib/gruposSetores";
 import {
   CadastrosTelaUnica,
   type ClienteCad,
   type EmpresaCad,
   type FornecedorCad,
+  type LocalEstoqueCad,
   type ProdutoCad,
   type RevendaCad,
+  type CorporativaCad,
 } from "@/components/conta/CadastrosTelaUnica";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Configurações - Cadastro - Nuvem de Papel",
+  title: "Configurações - Cadastro",
   description: "Cadastro de cliente, produto, fornecedor, revenda e dados da empresa.",
 };
 
@@ -49,17 +52,17 @@ export default async function CadastroPage() {
   if (!user) redirect("/login?next=/configuracoes/cadastro");
 
   const admin = createAdminClient();
-  const [fornRes, revRes, meuRes, empRes, sefazRes, prodRes, cliRes] = await Promise.all([
+  const [fornRes, revRes, meuRes, empRes, sefazRes, prodRes, cliRes, locaisRes] = await Promise.all([
     admin
       .from("suppliers")
       .select("id, name, contact_email, cnpj, active")
       .order("name", { ascending: true }),
     admin
-      .from("profiles")
-      .select("id, email, full_name, status, created_at")
+      .from("varejo_profiles")
+      .select("id:user_id, email, full_name, status, created_at")
       .eq("role", "revenda")
       .order("created_at", { ascending: false }),
-    admin.from("profiles").select("role, status").eq("id", user.id).maybeSingle(),
+    admin.from("varejo_profiles").select("role, status").eq("user_id", user.id).maybeSingle(),
     admin
       .from("tenant_company")
       .select("*")
@@ -73,19 +76,35 @@ export default async function CadastroPage() {
     admin
       .from("catalog_items")
       .select(
-        "id, sku, name, category, active, fabricante, notes, hide_price_table, last_adjusted_at, foto_url, description, item_fiscal_data(gtin, ncm, cst_csosn, cest, origem, unit, icms_rate, ipi_rate, weight_kg, weight_gross_kg, cst_pis, cst_cofins, icms_base_pct, cst_ibscbs, cclass_trib, gtin_tributavel), item_commercial_data(preco_custo, cost_price, margin_percent, min_stock), item_prices(price, min_quantity, channel), item_supplier_data(supplier_sku, manufacturer_ref, supplier_name, manufacturer, source_type, source_url, pack_qty, master_qty, gtin_inner, gtin_master, emb_comprimento_cm, emb_altura_cm, emb_largura_cm, emb_peso_kg, master_comprimento_cm, master_altura_cm, master_largura_cm, master_peso_kg)"
+        "id, sku, name, category, group_name, subgroup_name, active, fabricante, notes, detalhes_produto, hide_price_table, em_oferta, em_destaque, lancamento_ate, grupo_pai, cor, last_adjusted_at, foto_url, description, item_fiscal_data(gtin, ncm, cst_csosn, cest, origem, unit, icms_rate, ipi_rate, weight_kg, weight_gross_kg, cst_pis, cst_cofins, icms_base_pct, cst_ibscbs, cclass_trib, gtin_tributavel), item_commercial_data(preco_custo, cost_price, margin_percent, min_stock), item_prices(price, min_quantity, channel), item_supplier_data(supplier_sku, manufacturer_ref, supplier_name, manufacturer, source_type, source_url, pack_qty, master_qty, gtin_inner, gtin_master, emb_comprimento_cm, emb_altura_cm, emb_largura_cm, emb_peso_kg, master_comprimento_cm, master_altura_cm, master_largura_cm, master_peso_kg), item_stock_by_location(location_id, stock_on_hand), item_images(url, position)"
       )
       .order("name", { ascending: true }),
     // Bloco 5 passo 3: clientes reais (antes os contadores e a ficha eram fixos)
     admin
       .from("customers")
       .select(
-        "id, name, email, documento, ie, uf, tier, points, created_at, orders(count), telefone, whatsapp, nascimento, cep, logradouro, numero, complemento, bairro, cidade, observacoes, limite_credito, ativo, foto_url"
+        "id, name, email, documento, ie, uf, tier, points, created_at, orders:varejo_orders(count), telefone, whatsapp, nascimento, cep, logradouro, numero, complemento, bairro, cidade, observacoes, limite_credito, ativo, foto_url"
       )
       .eq("tenant_id", getCurrentTenantId())
       .order("name", { ascending: true })
       .limit(500),
+    // 0044: locais de estoque (loja/deposito/cd) — ordenados pela prioridade
+    // de consumo (menor primeiro). Cadastro de Produto so EXIBE/EDITA o saldo
+    // por local; a baixa automatica na venda fica pra uma proxima entrega.
+    admin
+      .from("stock_locations")
+      .select("id, code, name, tipo, priority")
+      .eq("tenant_id", getCurrentTenantId())
+      .eq("active", true)
+      .order("priority", { ascending: true }),
   ]);
+
+  const locaisEstoque: LocalEstoqueCad[] = (locaisRes.data ?? []).map((l) => ({
+    id: l.id,
+    code: l.code,
+    nome: l.name,
+    tipo: l.tipo,
+  }));
 
   const meu = meuRes.data;
   if (!meu || meu.status !== "ativo" || !PAPEIS_GESTAO.includes(meu.role)) {
@@ -107,6 +126,32 @@ export default async function CadastroPage() {
     status: r.status,
     created_at: r.created_at,
   }));
+
+  // 0059: contas corporativas (pedidos PJ) para a gestao decidir.
+  const { data: corpRows } = await admin
+    .from("corporate_accounts")
+    .select("id, razao_social, cnpj, status, limite_credito, prazo_dias, motivo, created_at, cliente:customers(name, email, telefone)")
+    .eq("tenant_id", getCurrentTenantId())
+    .order("created_at", { ascending: false })
+    .limit(300);
+  const corporativas: CorporativaCad[] = (corpRows ?? []).map((c) => {
+    const cli = (Array.isArray(c.cliente) ? c.cliente[0] : c.cliente) as
+      | { name: string | null; email: string | null; telefone: string | null }
+      | null
+      | undefined;
+    return {
+      id: c.id,
+      razaoSocial: c.razao_social,
+      cnpj: c.cnpj,
+      status: c.status,
+      limite: Number(c.limite_credito ?? 0),
+      prazoDias: c.prazo_dias ?? 0,
+      motivo: c.motivo,
+      criadoEm: c.created_at,
+      email: cli?.email ?? "",
+      telefone: cli?.telefone ?? "",
+    };
+  });
 
   // F8.1: emitente real (antes era formulário de exemplo)
   const emp = empRes.data;
@@ -193,6 +238,14 @@ export default async function CadastroPage() {
       min_quantity: number;
       channel: string;
     }[];
+    const estoqueLocais = (Array.isArray(p.item_stock_by_location) ? p.item_stock_by_location : []) as {
+      location_id: string;
+      stock_on_hand: number;
+    }[];
+    const imagensProduto = (Array.isArray(p.item_images) ? p.item_images : []) as {
+      url: string;
+      position: number;
+    }[];
     const preco =
       precos.find((x) => x.channel === "varejo" && x.min_quantity === 1)?.price ??
       precos.find((x) => x.channel === "varejo")?.price ??
@@ -202,6 +255,11 @@ export default async function CadastroPage() {
       sku: p.sku,
       nome: p.name,
       categoria: p.category ?? "",
+      grupo: p.group_name ?? "",
+      subgrupo: p.subgroup_name ?? "",
+      estoquePorLocal: Object.fromEntries(
+        estoqueLocais.map((e) => [e.location_id, Number(e.stock_on_hand ?? 0)])
+      ),
       ativo: p.active,
       gtin: f?.gtin ?? "",
       ncm: f?.ncm ?? "",
@@ -221,7 +279,9 @@ export default async function CadastroPage() {
       // Bloco 2 (0031)
       fabricante: p.fabricante ?? "",
       observacoes: p.notes ?? "",
+      detalhesProduto: p.detalhes_produto ?? "",
       fotoUrl: p.foto_url ?? "",
+      fotos: [...imagensProduto].sort((a, b) => a.position - b.position),
       descricao: p.description ?? "",
       cstPis: f?.cst_pis ?? "",
       cstCofins: f?.cst_cofins ?? "",
@@ -246,6 +306,11 @@ export default async function CadastroPage() {
       masterPeso: Number(sf?.master_peso_kg ?? 0),
       sourceUrl: sf?.source_url ?? "",
       hidePriceTable: p.hide_price_table ?? false,
+      emOferta: p.em_oferta ?? false,
+      emDestaque: p.em_destaque ?? false,
+      lancamentoAte: p.lancamento_ate ? String(p.lancamento_ate).slice(0, 10) : "",
+      grupoPai: p.grupo_pai ?? null,
+      cor: p.cor ?? null,
       lastAdjustedAt: p.last_adjusted_at
         ? String(p.last_adjusted_at).slice(0, 10)
         : "",
@@ -303,13 +368,21 @@ export default async function CadastroPage() {
     fotoUrl: c.foto_url ?? "",
   }));
 
+  // 0057: setor -> grupo da loja, na ordem do menu (falha = lista vazia).
+  const setoresLoja = (await carregarGrupos(admin)).flatMap((g) =>
+    g.setores.map((nome) => ({ nome, grupo: tituloGrupo(g.nome) }))
+  );
+
   return (
     <CadastrosTelaUnica
       fornecedoresReais={fornecedoresReais}
       revendas={revendas}
+      corporativas={corporativas}
       empresa={empresa}
       produtos={produtos}
       clientes={clientes}
+      locaisEstoque={locaisEstoque}
+      setoresLoja={setoresLoja}
     />
   );
 }

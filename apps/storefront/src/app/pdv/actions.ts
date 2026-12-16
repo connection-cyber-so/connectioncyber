@@ -34,9 +34,9 @@ async function exigirOperador(): Promise<
 
   const admin = createAdminClient();
   const { data: perfil } = await admin
-    .from("profiles")
+    .from("varejo_profiles")
     .select("role, status")
-    .eq("id", user.id)
+    .eq("user_id", user.id)
     .maybeSingle();
   if (!perfil || perfil.status !== "ativo" || !PAPEIS_OPERACIONAIS.includes(perfil.role)) {
     return { erro: "Sem permissão para operar o PDV." };
@@ -245,7 +245,7 @@ export async function registrarVendaPdv(
   const total = Number(data?.total ?? 0);
   const titulo = data?.title_id ? String(data.title_id) : null;
   const { data: numeroRow } = await admin
-    .from("orders")
+    .from("varejo_orders")
     .select("venda_numero")
     .eq("id", pedido)
     .maybeSingle();
@@ -282,7 +282,7 @@ export async function emitirNfcePdv(pedidoId: string): Promise<ResultadoPdv> {
   const { userId, admin } = acesso;
 
   const { data: pedido } = await admin
-    .from("orders")
+    .from("varejo_orders")
     .select("id, origem, status")
     .eq("id", pedidoId)
     .eq("tenant_id", getCurrentTenantId())
