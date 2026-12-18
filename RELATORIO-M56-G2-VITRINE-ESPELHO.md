@@ -7,7 +7,7 @@ Gravado em 16/12/2026, na sessão do Claude Code em `F:\newproject\connectioncyb
 | Ramo | `feat/m56-piloto-mania-de-modas` |
 | Base | `d02a851` (G1) |
 | Ambiente | TESTE (`ozvylnaipubrmaadikvk`). Nenhuma escrita em banco remoto, nenhum push, nenhum deploy. |
-| Situação | `GATE_EM_EXECUCAO`: os passos AUTO 1 a 4 estão concluídos. Falta o passo 5 (JOAQUIM): SQL no TESTE, login e "commit local". |
+| Situação | `GATE_CONCLUIDO` em 18/12/2026 (ver §6). Aberta em 16/12/2026; passos 1 a 5 concluídos. |
 
 ## 1. O que mudou
 
@@ -93,3 +93,10 @@ Técnicas (próximas G):
 - Guia de marca (`Downloads\mania de modas\identidade-visual.md`): loja ainda nas cores da NDP; link ouro `#8F6B45` sobre marfim dá 4,19:1 (abaixo de 4,5): usar `#7C5B39` em link de texto.
 - Decisões do Joaquim (16/12, noite): nome exibido na loja **"Mania de Moda"** (logo e Instagram), gravado em `branding_tokens.marca.nome` pelo SQL `20261216-2300-g2-nome-exibicao-mania.sql`; o fantasia fiscal "MANIA DE MODAS" fica no cadastro (NF-e). `montarMarca` usa `marca.nome` antes do fantasia (teste novo; `npm test` 14 de 14, tsc limpo). Tema com as cores do guia: **depois da G3** (catálogo com grade).
 - Validação (17/12): SQL `2300` devolveu `nome_loja` = "Mania de Moda"; print do Joaquim em `localhost:3005/login` mostra "Mania de Moda" no topo e no aviso do chat, logo no topo e no login, Instagram e WhatsApp na lateral. Cores rosa e lilás ainda são da NDP (tema fica para depois da G3).
+
+## 6. Fechamento (18/12/2026, GATE_CONCLUIDO)
+
+- Tela fiscal sem texto falso (commit `4e1065b`, 17 a 18/12): o selo fixo "Homologação ok" virou o selo laranja "Ambiente: homologação" (ou "Ambiente: produção", se `empresa.ambiente` = `producao`), e "A1, carregado" virou "A1, não enviado". Print do Joaquim (18/12) em `localhost:3005/configuracoes/cadastro?tela=empresa`: selo "AMBIENTE: HOMOLOGAÇÃO" e "Certificado digital A1, não enviado". O pre-commit rodou type-check e `npm test` (14 de 14).
+- Commits da G2: `ed581e5` (vitrine no espelho), `5f873bf` (dados e marca da Mania), `926bf02` (ficha e retomada), `4e1065b` (tela fiscal). Push do ramo em 17/12, até `926bf02`; `4e1065b` e este fechamento ainda são só locais.
+- Certificado e CSC (Joaquim, 18/12): o A1 da Mania está instalado no Windows do PC do Joaquim, e ele tem o CSC original. A vitrine não lê nenhum dos dois; o pontilhado do campo CSC é só exemplo fixo (`CadastrosTelaUnica.tsx:2235`), e o botão "Configurar CSC" não tem ação. Os dois entram só no portão fiscal, só em homologação, e o CSC nunca passa pelo chat.
+- Fica para depois (não bloqueia o fechamento): promoções e fotos da NDP na vitrine; `RESEND_FROM`; tema com as cores do guia (depois da G3); slug `maniademodas` contra a D19 (antes da G7); projeto Vercel `connectioncyber-vitrine` (D20); planilha, grade e conta do Mercado Pago (G0).
