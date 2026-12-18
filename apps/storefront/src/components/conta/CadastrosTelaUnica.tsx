@@ -2159,7 +2159,11 @@ export function CadastrosTelaUnica({
           </button>
           <button className="ct-act">Configurar CSC</button>
           <span className="ct-spacer" />
-          <span className="ct-pill ok">Homologação ok</span>
+          {/* 17/12/2026 (M56): o selo antigo "Homologação ok" era texto fixo herdado
+              da NDP. Agora mostra só o ambiente gravado; não afirma que a SEFAZ aprovou. */}
+          <span className="ct-pill wait">
+            {empresa?.ambiente === "producao" ? "Ambiente: produção" : "Ambiente: homologação"}
+          </span>
         </div>
 
         {avisoTopo}
@@ -2225,7 +2229,7 @@ export function CadastrosTelaUnica({
           <div className="ct-side">
             <div className="ct-fiscal">
               <p className="ct-grp-label">Emissão · certificado e CSC</p>
-              <div className="ct-row ct-r1"><div className="ct-field"><label>Certificado digital <span className="ct-hint">A1, carregado</span></label><input placeholder="•••• arquivo protegido ••••" disabled style={{ opacity: 0.7 }} /></div></div>
+              <div className="ct-row ct-r1"><div className="ct-field"><label>Certificado digital <span className="ct-hint">A1, não enviado</span></label><input placeholder="nenhum certificado enviado (pendência)" disabled style={{ opacity: 0.7 }} /></div></div>
               <div className="ct-row ct-r2">
                 <div className="ct-field"><label>ID (Código CSC)</label><input placeholder="000001" /></div>
                 <div className="ct-field"><label>CSC <span className="ct-hint">nunca exibido em texto</span></label><input type="password" placeholder="••••••••••••" disabled style={{ opacity: 0.7 }} /></div>
