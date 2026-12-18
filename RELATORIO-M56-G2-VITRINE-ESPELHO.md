@@ -82,3 +82,14 @@ Técnicas (próximas G):
 - Crons e webhooks da Vercel (`/api/webhooks/*`, cobrança, carrinho) chegam por um endereço que precisa resolver uma empresa. Definir isso na G5/G7, junto do Mercado Pago por empresa.
 - Upserts cujo `onConflict` não inclui `tenant_id`: conferir com os índices únicos do espelho na G3.
 - Slug `maniademodas` no TESTE contra a D19 `maniademoda`: decidir antes da G7.
+
+## 5. Dados e marca da Mania (16/12, depois do commit ed581e5)
+
+- Causa dos dados em branco: a G1 criou `tenant_company` (espelho) e nada gravou nela; o povoamento antigo de CNPJ (0006) tinha 10 empresas e não a Mania. Fonte usada: cartão CNPJ em `connectioncyber-clientes\CNPJs\` (emitido 17/08/2026).
+- SQL no TESTE (Joaquim): `20261216-1645-g2-dados-empresa-mania.sql` (conferido por `20261216-1700-...`: "gravado") e `20261216-1830-g2-marca-mania.sql` (logo, Instagram `mdmoda_`, WhatsApp 11 94296-7031, frase).
+- Código: `marca-tipos.ts` aceita `branding_tokens.marca.whatsapp` (o telefone do cartão é fixo); teste `tests/marca-tipos.test.mjs` (3) incluído no `npm test` (13 de 13). Logo recortado de `logo1.jpeg` (SHA-256 `a3297597…26df2`) em `public/marcas/maniademodas/logo.jpg`.
+- Validação: home em `localhost:3005` com logo, Instagram, WhatsApp e rodapé com CNPJ e endereço; Configurações → Empresa preenchida (print do Joaquim).
+- Achado: a tela fiscal (`CadastrosTelaUnica.tsx`, linhas 2162 e 2228) mostra "Homologação ok" e "Certificado A1, carregado" como texto fixo, herdado da NDP. A Mania não tem certificado: pendência antes de publicar.
+- Guia de marca (`Downloads\mania de modas\identidade-visual.md`): loja ainda nas cores da NDP; link ouro `#8F6B45` sobre marfim dá 4,19:1 (abaixo de 4,5): usar `#7C5B39` em link de texto.
+- Decisões do Joaquim (16/12, noite): nome exibido na loja **"Mania de Moda"** (logo e Instagram), gravado em `branding_tokens.marca.nome` pelo SQL `20261216-2300-g2-nome-exibicao-mania.sql`; o fantasia fiscal "MANIA DE MODAS" fica no cadastro (NF-e). `montarMarca` usa `marca.nome` antes do fantasia (teste novo; `npm test` 14 de 14, tsc limpo). Tema com as cores do guia: **depois da G3** (catálogo com grade).
+- Validação (17/12): SQL `2300` devolveu `nome_loja` = "Mania de Moda"; print do Joaquim em `localhost:3005/login` mostra "Mania de Moda" no topo e no aviso do chat, logo no topo e no login, Instagram e WhatsApp na lateral. Cores rosa e lilás ainda são da NDP (tema fica para depois da G3).

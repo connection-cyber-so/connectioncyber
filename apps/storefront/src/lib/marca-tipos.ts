@@ -5,14 +5,14 @@
 // Arquivo sem imports: usado no servidor e no navegador.
 
 export type Marca = {
-  /** Nome de exibição: fantasia, senão razão social, senão tenants.nome. */
+  /** Nome de exibição: branding_tokens.marca.nome, senão fantasia, razão social, tenants.nome. */
   nome: string;
   razaoSocial: string;
   /** CNPJ formatado (00.000.000/0000-00) ou vazio. */
   cnpj: string;
   email: string;
   telefone: string;
-  /** Link wa.me montado do telefone, ou null sem telefone válido. */
+  /** Link wa.me de branding_tokens.marca.whatsapp, senão do telefone; null se inválido. */
   whatsappUrl: string | null;
   /** Endereço em uma linha, ou vazio. */
   endereco: string;
@@ -74,7 +74,10 @@ function enderecoEmUmaLinha(e: Record<string, unknown> | null | undefined): stri
 export function montarMarca(dados: DadosMarca): Marca {
   const emp = dados.empresa ?? {};
   const tokensMarca = (dados.tokens?.marca ?? {}) as Record<string, unknown>;
-  const nome = texto(emp.fantasia) || texto(emp.razao_social) || texto(dados.tenantNome) || "Loja";
+  // Nome de exibição da marca (branding_tokens.marca.nome) vence o fantasia fiscal:
+  // a NF-e segue com o cadastro; a loja mostra o nome do logo.
+  const nome =
+    texto(tokensMarca.nome) || texto(emp.fantasia) || texto(emp.razao_social) || texto(dados.tenantNome) || "Loja";
   const telefone = texto(emp.telefone);
   const endereco = enderecoEmUmaLinha(emp.endereco ?? null);
   const redesBrutas = (tokensMarca.redes ?? {}) as Record<string, unknown>;
@@ -87,7 +90,9 @@ export function montarMarca(dados: DadosMarca): Marca {
     cnpj: formatarCnpj(texto(emp.cnpj)),
     email: texto(emp.email),
     telefone,
-    whatsappUrl: linkWhatsapp(telefone),
+    // WhatsApp próprio (branding_tokens.marca.whatsapp) vence o telefone do cadastro,
+    // que pode ser fixo.
+    whatsappUrl: linkWhatsapp(texto(tokensMarca.whatsapp)) ?? linkWhatsapp(telefone),
     endereco,
     mapsUrl: endereco
       ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endereco)}`
