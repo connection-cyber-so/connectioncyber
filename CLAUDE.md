@@ -30,6 +30,8 @@ Atualizada em 2026-12-14. Fonte: PARECER-TECNICO-M55-LOJA-CONNECTIONCYBER.md (se
 | Produção | `qfggetvashdxyuvlhihq` (projeto `connectioncyber`) | **PRODUÇÃO** | ATIVO (plano Free, sem backup automático) | Portal e loja M55 (0070 aplicada em 12/12). Mudança só com autorização e checklist próprios. CLI da pasta de produção ligado a ele desde 12/12/2026. |
 | Teste | `ozvylnaipubrmaadikvk` | TESTE | ATIVO | Dev local, CI e Preview. CLI da pasta de staging ligado a ele. |
 
+- Cópia diária do banco (desde 16/12/2026): VPS-A 189.11.188.59, todo dia às 03:00, retenção de 30 dias, em `/var/backups/cc-bancos/connectioncyber-prod/` (cifrada com `age`; chave privada só no PC) e `/var/backups/cc-bancos/connectioncyber-teste/` (sem cifra). Restauração testada em 17/12/2026 (4d): produção 229 tabelas e 867 linhas, teste 339 tabelas e 11.667 linhas, 0 diferenças (auth e storage contados à parte). Script: `F:\newproject\_scripts\vps\restaura-4d.sh`.
+
 **Links**
 
 - SQL PRODUÇÃO: https://supabase.com/dashboard/project/qfggetvashdxyuvlhihq/sql/new
