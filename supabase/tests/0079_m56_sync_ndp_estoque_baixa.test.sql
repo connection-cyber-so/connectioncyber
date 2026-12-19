@@ -128,10 +128,13 @@ select is(
 reset role;
 set local role postgres;
 
--- 7) trocar o item de uma linha é recusado
+-- 7) trocar o item de uma linha é recusado (item da MESMA empresa: com item de outra empresa
+--    a trava da 0073, ITEM_E_LOCAL_DE_EMPRESAS_DIFERENTES, recusa antes; corrigido em 19/12, SYNC-NDP-02)
+insert into public.catalog_items (id, tenant_id, sku, name, active) values
+  ('a7900000-0000-4000-8000-0000000000e2', 'a7900000-0000-4000-8000-00000000000a', 'M56-0079-A2', 'Blusa 0079 A2', true);
 select throws_like(
   $$update public.item_stock_by_location
-       set item_id = 'b7900000-0000-4000-8000-0000000000e1'
+       set item_id = 'a7900000-0000-4000-8000-0000000000e2'
      where item_id = 'a7900000-0000-4000-8000-0000000000e1'
        and location_id = (select id from public.stock_locations
                            where tenant_id = 'a7900000-0000-4000-8000-00000000000a' and code = 'loja')$$,

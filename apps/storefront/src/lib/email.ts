@@ -8,6 +8,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentTenantId } from "@/lib/tenant";
 import { getMarca } from "@/lib/marca";
+import { nomeParaCaminho } from "@/lib/email-anexos";
 
 type ResultadoEnvio = { ok: boolean; motivo?: string; id?: string };
 
@@ -23,7 +24,18 @@ export type OpcoesEnvio = {
   // Usada quando o e-mail leva um link secreto (redefinir senha, NDP 069e2ab):
   // a equipe le a Caixa de e-mails e nao pode ver o link de outra pessoa.
   htmlTrilha?: string;
+  // Anexos enviados pela Caixa de e-mail (NDP c6aafcc). Os limites ficam em
+  // src/lib/email-anexos.ts e são conferidos antes de chegar aqui.
+  anexos?: AnexoEnvio[];
 };
+
+export type AnexoEnvio = { filename: string; contentType: string | null; dados: Buffer };
+
+// Endereço da API da Resend. RESEND_API_URL só existe no teste local (E2E com
+// servidor falso em 127.0.0.1); em produção fica vazio e vale o padrão.
+export function apiResend(): string {
+  return (process.env.RESEND_API_URL || "https://api.resend.com").replace(/\/+$/, "");
+}
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -42,6 +54,16 @@ async function remetente(): Promise<{ email: string; nome: string | null } | nul
   if (!EMAIL_RE.test(email)) return null;
   const nome = m ? m[1].trim().replace(/^"|"$/g, "") : "";
   return { email, nome: nome || (await getMarca()).nome };
+}
+
+// Remetente pronto para a API da Resend ("Nome" <email>), usado também pela
+// conta "empresa" do cliente de e-mail (email-envio.ts). null = sem
+// RESEND_FROM válido: nada é enviado. Substitui o remetenteBruto() da NDP,
+// que tinha o endereço da Nuvem de Papel como padrão (SYNC-NDP-02).
+export async function remetenteFormatado(): Promise<string | null> {
+  const de = await remetente();
+  if (!de) return null;
+  return de.nome ? `"${de.nome.replace(/["\\<>\r\n]/g, "")}" <${de.email}>` : de.email;
 }
 
 // Caixa de avisos internos (ex.: novo pedido de revenda para o master):
@@ -131,9 +153,36 @@ export async function enviarEmail(
     return { ok: false, motivo, id: linha.id };
   };
 
+  // 1b) cópia dos anexos no bucket privado (a aba Enviados mostra e baixa).
+  // Best-effort, como no recebimento: se a cópia falhar o e-mail sai igual.
+  const anexos = opcoes.anexos ?? [];
+  if (anexos.length > 0) {
+    const guardados: {
+      filename: string;
+      content_type: string | null;
+      size: number;
+      storage_path?: string;
+    }[] = [];
+    for (const [i, a] of anexos.entries()) {
+      const caminho = `enviados/${linha.id}/${i + 1}-${nomeParaCaminho(a.filename)}`;
+      const up = await admin.storage.from("email-attachments").upload(caminho, a.dados, {
+        contentType: a.contentType || "application/octet-stream",
+        upsert: true,
+      });
+      if (up.error) console.error("[email] cópia do anexo falhou:", up.error.message);
+      guardados.push({
+        filename: a.filename,
+        content_type: a.contentType,
+        size: a.dados.length,
+        ...(up.error ? {} : { storage_path: caminho }),
+      });
+    }
+    await admin.from("email_messages").update({ attachments: guardados }).eq("id", linha.id);
+  }
+
   // 2) envio na API do Resend (Idempotency-Key = id da fila local)
   try {
-    const resp = await fetch("https://api.resend.com/emails", {
+    const resp = await fetch(`${apiResend()}/emails`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
@@ -142,13 +191,21 @@ export async function enviarEmail(
       },
       body: JSON.stringify({
         // nome entre aspas: o nome da loja pode ter vírgula ou ponto
-        from: de.nome ? `"${de.nome.replace(/["\\<>\r\n]/g, "")}" <${de.email}>` : de.email,
+        from: (await remetenteFormatado()) ?? de.email,
         to: [para],
         subject: assunto,
         html,
         ...(opcoes.replyTo ? { reply_to: [opcoes.replyTo] } : {}),
+        ...(anexos.length > 0
+          ? {
+              attachments: anexos.map((a) => ({
+                filename: a.filename,
+                content: a.dados.toString("base64"),
+              })),
+            }
+          : {}),
       }),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(anexos.length > 0 ? 30000 : 15000),
     });
     const corpo = (await resp.json().catch(() => null)) as {
       id?: string;
