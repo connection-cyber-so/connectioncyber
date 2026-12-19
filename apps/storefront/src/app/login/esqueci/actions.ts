@@ -23,9 +23,22 @@ const INTERVALO_MS = 2 * 60 * 1000;
 
 export type RespostaEsqueci = { ok: boolean; mensagem: string };
 
-const MENSAGEM_PADRAO =
-  "Se este e-mail tiver conta na loja, enviamos um link para criar uma nova senha. " +
-  "Confira a caixa de entrada e o spam. O link vale por 1 hora.";
+// 19/12/2026 (NDP 6f9996d): texto mais claro, decisao do Joaquim (opcao 1). A
+// tela continua sem dizer se o e-mail e cliente (OWASP/LGPD); quem nao recebe
+// o link ve os botoes "Criar minha conta" e "Falar no WhatsApp" (SenhaForms.tsx).
+// M56: o nome e o da loja do endereco (getMarca), nunca o da Nuvem de Papel.
+async function mensagemPadrao(): Promise<string> {
+  let nome = "";
+  try {
+    nome = (await getMarca()).nome.trim();
+  } catch {
+    nome = "";
+  }
+  return (
+    `Se este e-mail tiver conta na ${nome || "loja"}, o link para criar uma nova senha chega em até 5 minutos. ` +
+    "Confira a caixa de entrada e o spam. O link vale por 1 hora."
+  );
+}
 
 function baseDoSite(): string {
   const fixa = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/$/, "");
@@ -80,13 +93,13 @@ export async function pedirLinkRedefinicao(emailBruto: string): Promise<Resposta
       .contains("to_emails", [email])
       .gte("created_at", desde)
       .limit(1);
-    if (recente && recente.length > 0) return { ok: true, mensagem: MENSAGEM_PADRAO };
+    if (recente && recente.length > 0) return { ok: true, mensagem: await mensagemPadrao() };
 
-    if (!(await ehContaDaLoja(admin, email))) return { ok: true, mensagem: MENSAGEM_PADRAO };
+    if (!(await ehContaDaLoja(admin, email))) return { ok: true, mensagem: await mensagemPadrao() };
 
     const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email });
     const token = data?.properties?.hashed_token;
-    if (error || !token) return { ok: true, mensagem: MENSAGEM_PADRAO };
+    if (error || !token) return { ok: true, mensagem: await mensagemPadrao() };
 
     const link = `${baseDoSite()}/auth/confirmar?token_hash=${encodeURIComponent(token)}&type=recovery`;
     const t = templateRedefinirSenha(link, (await getMarca()).nome);
@@ -98,5 +111,5 @@ export async function pedirLinkRedefinicao(emailBruto: string): Promise<Resposta
   } catch (e) {
     console.error("[esqueci-senha] erro:", e instanceof Error ? e.message.slice(0, 200) : "?");
   }
-  return { ok: true, mensagem: MENSAGEM_PADRAO };
+  return { ok: true, mensagem: await mensagemPadrao() };
 }

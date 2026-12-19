@@ -8,7 +8,7 @@ A NDP continua em produção e é a referência do espelho (decisão do Joaquim,
 | GitHub da origem | https://github.com/nuvem-de-papel/nuvem-de-papel |
 
 <!-- linhas lidas pelo hook; mudar só ao fechar uma sincronização -->
-ndp_codigo: 2a7514f
+ndp_codigo: f63ad15
 ndp_migration: 0064
 
 ## Histórico
@@ -16,7 +16,8 @@ ndp_migration: 0064
 |---|---|---|---|
 | 15 a 16/12/2026 | G1 e G2 (cópia inicial) | migrations até `0061` (`ddd84a1`); código `bda65d3` | `RELATORIO-M56-G1-ESPELHO-NDP.md`, `RELATORIO-M56-G2-VITRINE-ESPELHO.md` |
 | 18 e 19/12/2026 | SYNC-NDP-01 (concluída; `0079` no TESTE, 9/9 ok; M1 vai na SYNC-NDP-02) | `bda65d3` → `0a80f07`; `0062` e `0063` | `RELATORIO-M56-SYNC-NDP-01.md` |
-| 19/12/2026 | SYNC-NDP-02 (`0080` no TESTE, 12/12 ok; M1 fechado; falta commit, push e variáveis da Vercel) | `0a80f07` → `2a7514f`; `0064` | `RELATORIO-M56-SYNC-NDP-02.md` |
+| 19/12/2026 | SYNC-NDP-02 (`0080` no TESTE, 12/12 ok; M1 fechado; commit `918232b` com push em 19/12; variáveis da Vercel adiadas até o projeto `connectioncyber-vitrine`) | `0a80f07` → `2a7514f`; `0064` | `RELATORIO-M56-SYNC-NDP-02.md` |
+| 19/12/2026 | SYNC-NDP-03 (sem migration; "esqueci a senha" opção 1 e `/conta/criar`; validada no localhost) | `2a7514f` → `f63ad15`; `0064` | `RELATORIO-M56-SYNC-NDP-03.md` |
 
 ## Como sincronizar (resumo)
 1. `node scripts/m56-ndp-diff.mjs` (só leitura): lista commits, migrations e arquivos novos da NDP desde o marco.

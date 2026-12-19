@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Situação | `GATE_EM_EXECUCAO` (19/12/2026): `0080` aplicada no TESTE pelo Joaquim (12/12 ok); marco avançado para `2a7514f` / `0064`; falta variáveis da Vercel, commit e push |
+| Situação | `GATE_CONCLUIDO` (19/12/2026): `0080` aplicada no TESTE pelo Joaquim (12/12 ok); marco avançado para `2a7514f` / `0064`; commit `918232b` com push. Variáveis da Vercel adiadas até o projeto `connectioncyber-vitrine` (decisão do Joaquim, 19/12) |
 | Ambiente | TESTE (`ozvylnaipubrmaadikvk`). Produção (`qfggetvashdxyuvlhihq`) fora do escopo |
 | Origem (só leitura) | `F:\newproject\nuvem-de-papel\nuvem-de-papel-staging`, `origin/staging` |
 | Marco anterior | código `0a80f07` (18/12), migrations até `0063` |
@@ -77,7 +77,7 @@ Arquivos: `supabase/migrations/0080_…sql`, `preflight/0080_…_preflight.sql`,
 ## 6. Passos do Joaquim
 1. ~~Rodar o pacote da `0080` no TESTE~~: feito em 19/12/2026, `0080 | 12 | 12 | 0`.
 2. Variáveis na Vercel do projeto da vitrine: `EMAIL_CRED_KEY` (32 bytes em base64), `CRON_SECRET`, `MS_CLIENT_ID` / `MS_CLIENT_SECRET` (app Azure com retorno `https://<domínio>/api/email/outlook/retorno`), `RESEND_FROM`.
-3. "commit local" e "push".
+3. ~~"commit local" e "push"~~: feito em 19/12/2026, `918232b` em `origin/feat/m56-piloto-mania-de-modas`.
 4. ~~Avançar `docs/m56/NDP-BASE.md`~~: feito em 19/12/2026 (`2a7514f` / `0064`).
 
 Auditoria: `RELATORIO-M56-AUDITORIA-POS-SYNC-02.md`. Andamento: `docs/m56/SYNC-NDP-02-CHECKPOINT-PONTA-A-PONTA.md`.

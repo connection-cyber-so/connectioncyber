@@ -38,6 +38,7 @@ Origem (só leitura): `F:\newproject\nuvem-de-papel\nuvem-de-papel-staging`, ref
 | 5 | feito (19/12) | STATUS-MESTRE (md e html) e retomada `docs/retomada/retomada-20261219-0510.md` |
 | JOAQUIM 6 | feito (19/12) | `0080` no TESTE: `0080 \| 12 \| 12 \| 0` |
 | marco | feito (19/12) | `NDP-BASE.md` → `2a7514f` / `0064` (NDP sem commit novo além do alvo) |
-| JOAQUIM 7 a 9 | aguardando | variáveis da Vercel; "commit local"; "push" |
+| JOAQUIM 8 e 9 | feito (19/12) | "commit local" e "push": `918232b` em `origin/feat/m56-piloto-mania-de-modas` |
+| JOAQUIM 7 | adiado (19/12) | variáveis da Vercel ficam para depois de criar o `connectioncyber-vitrine` (decisão do Joaquim) |
 
 Backups: `H:\backup\connectioncyber\20261219-0442-m56-sync-ndp-02-inicio` (bundle do repo) e `H:\backup\connectioncyber\20261219-0520-m56-sync-ndp-02-passo3` (44 arquivos alterados, `tar.gz` + `SHA256SUMS.txt`).
