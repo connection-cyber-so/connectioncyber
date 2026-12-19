@@ -61,6 +61,19 @@ Atualizada em 2026-12-14. Fonte: PARECER-TECNICO-M55-LOJA-CONNECTIONCYBER.md (se
 
 **Regra:** banco, site ou conta que não estiver nesta ficha é "ficha do projeto ausente": perguntar ao Joaquim, nunca adivinhar.
 
+## M56: sincronizar a Nuvem de Papel antes de cada fase
+
+Regra aprovada pelo Joaquim em 18/12/2026. A Nuvem de Papel (`F:\newproject\nuvem-de-papel\nuvem-de-papel-staging`) continua em produção e é a referência do espelho da M56. Ela não migra agora.
+
+- **Aviso automático:** ao abrir a sessão, o hook `node scripts/m56-ndp-diff.mjs --hook` (`.claude/settings.json`) compara o `origin/staging` da NDP com o marco em `docs/m56/NDP-BASE.md`. Se houver commit ou migration nova, aparece "NDP com mudanças não trazidas para a M56".
+- **Antes de abrir qualquer fase da M56:** rodar `node scripts/m56-ndp-diff.mjs`. Se houver diferença, fazer uma sincronização `RELATORIO-M56-SYNC-NDP-NN.md` antes da fase.
+- **Na sincronização:**
+  - `NUVEM_DE_PAPEL_TENANT_ID` vira `getCurrentTenantId()`.
+  - Nome, logo, remetente e cores da NDP viram `getMarca()` / `tenant_company`.
+  - Cada migration nova da NDP vira uma migration nossa com `tenant_id`, preflight, teste, rollback e verificação. Quem roda no TESTE é o Joaquim.
+- **A pasta da NDP é só leitura:** usar `git --no-optional-locks` e o `origin/staging`, nunca a cópia de trabalho de lá.
+- O marco só avança depois de a sincronização ser testada.
+
 ## Repo identity
 
 This clone is **`connectioncyber-staging`** — the `staging` branch working copy, always a

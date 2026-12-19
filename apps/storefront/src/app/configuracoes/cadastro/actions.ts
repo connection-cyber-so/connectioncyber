@@ -211,7 +211,7 @@ export type ProdutoInput = {
   subgrupo: string;
   // 0044: saldo por local de estoque (loja/deposito/cd) — chave = stock_locations.id,
   // valor = quantidade digitada (string, igual aos outros campos numericos do form).
-  // Cadastro manual; NAO mexe no ledger item_stock/stock_movements (0007).
+  // 0062: mudar o saldo de um local gera um 'ajuste' no ledger (gatilho no banco).
   estoquePorLocal: Record<string, string>;
   ativo: boolean;
   gtin: string;
@@ -270,6 +270,135 @@ export type ProdutoInput = {
   descricaoVitrine: string;
 };
 
+// Grade (0051): principal tem grupo_pai = proprio SKU; modelo aponta para o
+// SKU do principal. Regras (17/12/2026):
+// - vazio = produto unico;
+// - igual ao proprio SKU = principal (grava o SKU como esta, sem mudar a caixa);
+// - outro codigo: tem de existir e ser principal ou produto unico (nao modelo);
+// - principal com modelos nao pode virar modelo de outro (os modelos sumiriam);
+// - principal inativo esconde a grade inteira do site: salva, mas avisa.
+async function conferirGrade(
+  admin: ReturnType<typeof createAdminClient>,
+  p: { itemId: string | null; sku: string; grupoPai: string | null; ativo: boolean }
+): Promise<{ ok: true; grupoPai: string | null; aviso?: string } | { ok: false; erro: string }> {
+  const proprio = p.grupoPai !== null && p.grupoPai === p.sku.toUpperCase();
+
+  // Modelos que hoje apontam para este produto (so existe se ja era principal).
+  let modelos: { sku: string; active: boolean }[] = [];
+  if (p.itemId) {
+    const { data: atual } = await admin.from("catalog_items").select("sku").eq("id", p.itemId).maybeSingle();
+    if (atual?.sku) {
+      const { data } = await admin
+        .from("catalog_items")
+        .select("sku, active")
+        .eq("tenant_id", getCurrentTenantId())
+        .eq("grupo_pai", atual.sku)
+        .neq("sku", atual.sku);
+      modelos = data ?? [];
+    }
+  }
+
+  if (p.grupoPai === null || proprio) {
+    if (modelos.length > 0 && p.grupoPai === null) {
+      return {
+        ok: false,
+        erro: `Grade: este produto é o principal de ${modelos.length} modelo(s) (${modelos.map((m) => m.sku).join(", ")}). Mude a grade deles antes de apagar a daqui.`,
+      };
+    }
+    const ativos = modelos.filter((m) => m.active).length;
+    const aviso =
+      proprio && !p.ativo && ativos > 0
+        ? `Atenção: o principal está inativo, então os ${ativos} modelo(s) da grade não aparecem no site.`
+        : undefined;
+    return { ok: true, grupoPai: proprio ? p.sku : null, aviso };
+  }
+
+  if (modelos.length > 0) {
+    return {
+      ok: false,
+      erro: `Grade: este produto é o principal de ${modelos.length} modelo(s). Ele não pode virar modelo de ${p.grupoPai}.`,
+    };
+  }
+
+  // SKU no banco pode ter minusculas: procura exato e depois sem mudar a caixa.
+  const { data: candidatos } = await admin
+    .from("catalog_items")
+    .select("sku, grupo_pai, active")
+    .eq("tenant_id", getCurrentTenantId())
+    .in("sku", [...new Set([p.grupoPai, p.grupoPai.toLowerCase()])]);
+  const principal = (candidatos ?? [])[0];
+  if (!principal) {
+    return {
+      ok: false,
+      erro: `Grade: o código ${p.grupoPai} não existe. Digite o código interno do produto principal ou deixe vazio.`,
+    };
+  }
+  if (principal.grupo_pai && principal.grupo_pai !== principal.sku) {
+    return {
+      ok: false,
+      erro: `Grade: ${principal.sku} já é modelo de ${principal.grupo_pai}. Use ${principal.grupo_pai} na grade.`,
+    };
+  }
+  const aviso = !principal.active
+    ? `Atenção: o principal ${principal.sku} está inativo, então este modelo não aparece no site.`
+    : undefined;
+  return { ok: true, grupoPai: principal.sku, aviso };
+}
+
+type AdminClient = ReturnType<typeof createAdminClient>;
+
+// O custo medio so acompanha o preco digitado ENQUANTO o produto nao passou
+// por nota de entrada (purchase_receipt_items). A partir da primeira nota
+// quem reescreve `cost_price` e o recebimento da Compras (0017:471-494), e
+// gravar por cima apagaria a media ponderada. Enquanto nao ha nota, "media"
+// e o proprio preco digitado - e tem de acompanhar a edicao, senao a tela
+// mostraria um valor velho e o CMV (0022) usaria custo errado.
+// Usado pelo Salvar do cadastro e pelo salvar rapido da busca (17/12/2026).
+async function acompanharCustoMedio(admin: AdminClient, itemId: string, custo: number): Promise<string | null> {
+  const { data: notasItem } = await admin
+    .from("purchase_receipt_items")
+    .select("id, purchase_order_items!inner(item_id)")
+    .eq("purchase_order_items.item_id", itemId)
+    .limit(1);
+  if (notasItem && notasItem.length > 0) return null; // a media ja e do Compras
+  const { error } = await admin.from("item_commercial_data").update({ cost_price: custo }).eq("item_id", itemId);
+  return error ? `Falha no custo médio: ${error.message}` : null;
+}
+
+// A faixa 1 do varejo e a base do produto. A PK de item_prices inclui
+// valid_from, entao um upsert "cego" criaria uma SEGUNDA linha para a mesma
+// faixa e o checkout passaria a escolher preco de forma indefinida - por isso
+// a Tabela de precos (/configuracoes/precos) mantem UMA linha por faixa.
+// Grava sempre na linha base existente e, em seguida, apaga as demais.
+async function gravarPrecoVarejo(admin: AdminClient, itemId: string, venda: number): Promise<string | null> {
+  const { data: baseExistente } = await admin
+    .from("item_prices")
+    .select("valid_from")
+    .eq("item_id", itemId)
+    .eq("channel", "varejo")
+    .eq("min_quantity", 1)
+    .order("valid_from", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const vigenciaBase = baseExistente?.valid_from ? String(baseExistente.valid_from).slice(0, 10) : "1970-01-01";
+
+  const { error: errPrice } = await admin.from("item_prices").upsert(
+    { item_id: itemId, channel: "varejo", price: venda, min_quantity: 1, valid_from: vigenciaBase },
+    { onConflict: "item_id,channel,min_quantity,valid_from" }
+  );
+  if (errPrice) return `Falha no preço de venda: ${errPrice.message}`;
+
+  // consolida a faixa 1 do varejo: sobra apenas a linha que acabou de ser gravada.
+  const { error: errLimpaPreco } = await admin
+    .from("item_prices")
+    .delete()
+    .eq("item_id", itemId)
+    .eq("channel", "varejo")
+    .eq("min_quantity", 1)
+    .neq("valid_from", vigenciaBase);
+  return errLimpaPreco ? `Falha ao consolidar o preco: ${errLimpaPreco.message}` : null;
+}
+
 export async function salvarProduto(input: ProdutoInput): Promise<ResultadoAcao & { id?: string }> {
   const gestor = await gestaoAtual();
   if (!gestor) return { ok: false, erro: "Sem permissão para esta ação." };
@@ -301,7 +430,7 @@ export async function salvarProduto(input: ProdutoInput): Promise<ResultadoAcao 
   const hidePriceTable = input.hidePriceTable === true;
   const emOferta = input.emOferta === true;
   const emDestaque = input.emDestaque === true;
-  const grupoPai = (input.grupoPai ?? "").trim().toUpperCase() || null;
+  let grupoPai = (input.grupoPai ?? "").trim().toUpperCase() || null;
   const cor = (input.cor ?? "").trim() || null;
   const lastAdj = (input.lastAdjustedAt ?? "").trim();
   if (lastAdj && !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(lastAdj)) {
@@ -388,6 +517,12 @@ export async function salvarProduto(input: ProdutoInput): Promise<ResultadoAcao 
 
   let itemId = input.id && /^[0-9a-f-]{36}$/i.test(input.id) ? input.id : null;
   const eraNovo = itemId === null;
+
+  // Grade (0051): confere o codigo do principal antes de gravar. Codigo errado
+  // fazia o modelo sumir do site sem aviso (17/12/2026).
+  const grade = await conferirGrade(admin, { itemId, sku, grupoPai, ativo: input.ativo });
+  if (!grade.ok) return grade;
+  grupoPai = grade.grupoPai;
 
   if (itemId) {
     const { error } = await admin
@@ -548,76 +683,25 @@ export async function salvarProduto(input: ProdutoInput): Promise<ResultadoAcao 
         .from("item_stock_by_location")
         .upsert(linhasEstoque, { onConflict: "item_id,location_id" });
       if (errEstoqueLocal) {
+        // 0062: o saldo por local vira 'ajuste' no estoque geral; o banco recusa
+        // baixar abaixo do que esta reservado em pedido do site ainda nao pago.
+        if (errEstoqueLocal.message.includes("ESTOQUE_INSUFICIENTE")) {
+          return {
+            ok: false,
+            erro:
+              "Nao da para baixar tanto o estoque: ha unidades reservadas em pedido do site ainda nao pago. Espere o pagamento ou cancele o pedido.",
+          };
+        }
         return { ok: false, erro: `Falha no estoque por local: ${errEstoqueLocal.message}` };
       }
     }
   }
 
-  // O custo medio so acompanha o preco digitado ENQUANTO o produto nao passou
-  // por nota de entrada (purchase_receipt_items). A partir da primeira nota
-  // quem reescreve `cost_price` e o recebimento da Compras (0017:471-494), e
-  // gravar por cima apagaria a media ponderada. Enquanto nao ha nota, "media"
-  // e o proprio preco digitado - e tem de acompanhar a edicao, senao a tela
-  // mostraria um valor velho e o CMV (0022) usaria custo errado.
-  const { data: notasItem } = await admin
-    .from("purchase_receipt_items")
-    .select("id, purchase_order_items!inner(item_id)")
-    .eq("purchase_order_items.item_id", itemId)
-    .limit(1);
-  if (notasItem && notasItem.length > 0) {
-    // produto com entrada de nota: a media ja e do Compras, nao mexe.
-  } else {
-    const { error: errCustoMedio } = await admin
-      .from("item_commercial_data")
-      .update({ cost_price: custo })
-      .eq("item_id", itemId);
-    if (errCustoMedio) {
-      return { ok: false, erro: `Falha no custo médio: ${errCustoMedio.message}` };
-    }
-  }
+  const errCustoMedio = await acompanharCustoMedio(admin, itemId as string, custo);
+  if (errCustoMedio) return { ok: false, erro: errCustoMedio };
 
-  // A faixa 1 do varejo e a base do produto. A PK de item_prices inclui
-  // valid_from, entao um upsert "cego" criaria uma SEGUNDA linha para a mesma
-  // faixa e o checkout passaria a escolher preco de forma indefinida - por isso
-  // a Tabela de precos (/configuracoes/precos) mantem UMA linha por faixa.
-  // Grava sempre na linha base existente e, em seguida, apaga as demais.
-  const { data: baseExistente } = await admin
-    .from("item_prices")
-    .select("valid_from")
-    .eq("item_id", itemId)
-    .eq("channel", "varejo")
-    .eq("min_quantity", 1)
-    .order("valid_from", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const vigenciaBase = baseExistente?.valid_from
-    ? String(baseExistente.valid_from).slice(0, 10)
-    : "1970-01-01";
-
-  const { error: errPrice } = await admin.from("item_prices").upsert(
-    {
-      item_id: itemId,
-      channel: "varejo",
-      price: venda,
-      min_quantity: 1,
-      valid_from: vigenciaBase,
-    },
-    { onConflict: "item_id,channel,min_quantity,valid_from" }
-  );
-  if (errPrice) return { ok: false, erro: `Falha no preço de venda: ${errPrice.message}` };
-
-  // consolida a faixa 1 do varejo: sobra apenas a linha que acabou de ser
-  // gravada (as outras, inclusive a de 1970, saem daqui).
-  const { error: errLimpaPreco } = await admin
-    .from("item_prices")
-    .delete()
-    .eq("item_id", itemId)
-    .eq("channel", "varejo")
-    .eq("min_quantity", 1)
-    .neq("valid_from", vigenciaBase);
-  if (errLimpaPreco) {
-    return { ok: false, erro: `Falha ao consolidar o preco: ${errLimpaPreco.message}` };
-  }
+  const errPreco = await gravarPrecoVarejo(admin, itemId as string, venda);
+  if (errPreco) return { ok: false, erro: errPreco };
 
   await auditar(admin, gestor.id, eraNovo ? "produto.criado" : "produto.atualizado", "catalog_items", itemId, {
     sku,
@@ -627,7 +711,241 @@ export async function salvarProduto(input: ProdutoInput): Promise<ResultadoAcao 
 
   revalidatePath("/configuracoes/cadastro");
   revalidatePath("/produtos");
-  return { ok: true, id: itemId ?? undefined };
+  return { ok: true, id: itemId ?? undefined, aviso: grade.aviso };
+}
+
+// ---- Excluir produto (17/12/2026) ----------------------------------------
+// So apaga cadastro errado que nunca foi usado. Qualquer historico bloqueia:
+// movimento de estoque (inclusive o estoque digitado no cadastro, porque o
+// ledger e imutavel - 0007 recusa DELETE ate no cascade), venda/pedido,
+// compra, orcamento, avaliacao, anuncio no marketplace, ou ser o principal de
+// uma grade com modelos. Com historico, o caminho e marcar Inativo.
+const HISTORICO_PRODUTO: { tabela: string; rotulo: string }[] = [
+  { tabela: "stock_movements", rotulo: "movimento(s) de estoque" },
+  { tabela: "order_items", rotulo: "item(ns) em venda ou pedido" },
+  { tabela: "purchase_order_items", rotulo: "item(ns) em compra" },
+  // 0050 recriou quote_requests sem item_id: os itens do orcamento ficam aqui.
+  { tabela: "quote_request_items", rotulo: "item(ns) em orçamento" },
+  { tabela: "product_reviews", rotulo: "avaliação(ões)" },
+  { tabela: "marketplace_listings", rotulo: "anúncio(s) no marketplace" },
+];
+
+export async function excluirProduto(input: { id: string }): Promise<ResultadoAcao> {
+  const gestor = await gestaoAtual();
+  if (!gestor) return { ok: false, erro: "Sem permissão para excluir produtos." };
+
+  const id = String(input?.id ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, erro: "Produto inválido." };
+
+  const admin = createAdminClient();
+  const { data: item } = await admin
+    .from("catalog_items")
+    .select("id, sku, name, grupo_pai, cor")
+    .eq("id", id)
+    .eq("tenant_id", getCurrentTenantId())
+    .maybeSingle();
+  if (!item) return { ok: false, erro: "Produto não encontrado." };
+
+  const motivos: string[] = [];
+  for (const h of HISTORICO_PRODUTO) {
+    const { count, error } = await admin
+      .from(h.tabela)
+      .select("item_id", { count: "exact", head: true })
+      .eq("item_id", id);
+    if (error) {
+      return { ok: false, erro: `Não consegui conferir o histórico (${h.tabela}). Nada foi apagado.` };
+    }
+    if ((count ?? 0) > 0) motivos.push(`${count} ${h.rotulo}`);
+  }
+
+  const { data: modelos, error: errModelos } = await admin
+    .from("catalog_items")
+    .select("sku")
+    .eq("tenant_id", getCurrentTenantId())
+    .eq("grupo_pai", item.sku)
+    .neq("id", id);
+  if (errModelos) return { ok: false, erro: "Não consegui conferir a grade. Nada foi apagado." };
+  if ((modelos ?? []).length > 0) {
+    motivos.push(`é o principal da grade de ${modelos!.map((m) => m.sku).join(", ")}`);
+  }
+
+  if (motivos.length > 0) {
+    return {
+      ok: false,
+      erro: `Não dá para excluir ${item.sku}: ${motivos.join("; ")}. Para tirar do site, marque Inativo e salve.`,
+    };
+  }
+
+  const { error } = await admin
+    .from("catalog_items")
+    .delete()
+    .eq("id", id)
+    .eq("tenant_id", getCurrentTenantId());
+  if (error) {
+    if (/STOCK_MOVEMENTS_IMUTAVEL/.test(error.message)) {
+      return { ok: false, erro: `Não dá para excluir ${item.sku}: tem movimento de estoque. Marque Inativo e salve.` };
+    }
+    if (error.code === "23503") {
+      return { ok: false, erro: `Não dá para excluir ${item.sku}: tem histórico vinculado. Marque Inativo e salve.` };
+    }
+    return { ok: false, erro: `Falha ao excluir: ${error.message}` };
+  }
+
+  // audit_log guarda so "depois": numa exclusao, o que interessa e o apagado.
+  await auditar(admin, gestor.id, "produto.removido", "catalog_items", id, {
+    removido: { sku: item.sku, nome: item.name, grupo_pai: item.grupo_pai, cor: item.cor },
+  });
+
+  revalidatePath("/configuracoes/cadastro");
+  revalidatePath("/produtos");
+  revalidatePath("/");
+  return { ok: true };
+}
+
+// Salvar rapido na lista da busca (17/12/2026, pedido do Joaquim depois do
+// zeramento): custo, venda e quantidade da LOJA direto na linha do produto,
+// sem abrir o cadastro. Campo vazio = nao mexe. Decisoes: a quantidade vai
+// para o local "loja" (LJ) e SUBSTITUI o saldo de la (o trigger 0062 vira
+// ajuste no ledger); "ativar" liga o produto. Saldo 0 continua ativo (sob
+// consulta) - nada inativa sozinho.
+export type SalvarRapidoInput = {
+  id: string;
+  precoCusto: string;
+  precoVenda: string;
+  qtdLoja: string;
+  ativar: boolean;
+};
+
+export async function salvarRapidoProduto(
+  input: SalvarRapidoInput
+): Promise<ResultadoAcao & { margemPct?: number | null; ativo?: boolean }> {
+  const gestor = await gestaoAtual();
+  if (!gestor) return { ok: false, erro: "Sem permissão para alterar produtos." };
+
+  const id = String(input?.id ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, erro: "Produto inválido." };
+
+  const vazio = (v: unknown) => String(v ?? "").trim() === "";
+  let custo = vazio(input.precoCusto) ? null : num(input.precoCusto, 0, 9999999);
+  let venda = vazio(input.precoVenda) ? null : num(input.precoVenda, 0.01, 9999999);
+  const qtd = vazio(input.qtdLoja) ? null : num(input.qtdLoja, 0, 9999999);
+  if (!vazio(input.precoCusto) && custo === null) return { ok: false, erro: "Custo inválido." };
+  if (!vazio(input.precoVenda) && venda === null) return { ok: false, erro: "Preço de venda inválido (maior que zero)." };
+  if (!vazio(input.qtdLoja) && (qtd === null || !Number.isInteger(qtd))) {
+    return { ok: false, erro: "Quantidade inválida (número inteiro, 0 ou mais)." };
+  }
+
+  const admin = createAdminClient();
+  const { data: item } = await admin
+    .from("catalog_items")
+    .select("id, sku, active")
+    .eq("id", id)
+    .eq("tenant_id", getCurrentTenantId())
+    .maybeSingle();
+  if (!item) return { ok: false, erro: "Produto não encontrado." };
+
+  const { data: com } = await admin
+    .from("item_commercial_data")
+    .select("preco_custo, margin_percent")
+    .eq("item_id", id)
+    .maybeSingle();
+  const { data: precoAtual } = await admin
+    .from("item_prices")
+    .select("price")
+    .eq("item_id", id)
+    .eq("channel", "varejo")
+    .eq("min_quantity", 1)
+    .order("valid_from", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const custoAntes = com?.preco_custo != null ? Number(com.preco_custo) : null;
+  const vendaAntes = precoAtual?.price != null ? Number(precoAtual.price) : null;
+  // valor igual ao gravado = nao mexe (Enter de novo na mesma linha nao regrava)
+  if (custo !== null && custoAntes !== null && Math.abs(custo - custoAntes) < 0.005) custo = null;
+  if (venda !== null && vendaAntes !== null && Math.abs(venda - vendaAntes) < 0.005) venda = null;
+  const custoFinal = custo ?? custoAntes;
+  const vendaFinal = venda ?? vendaAntes;
+
+  if (input.ativar && !(vendaFinal && vendaFinal > 0)) {
+    return { ok: false, erro: `${item.sku}: para ativar, informe o preço de venda.` };
+  }
+
+  // margem sobre o CUSTO (mesma conta da tela: (venda - custo) / custo x 100)
+  let margem: number | null = com?.margin_percent != null ? Number(com.margin_percent) : null;
+  if ((custo !== null || venda !== null) && custoFinal && custoFinal > 0 && vendaFinal) {
+    margem = Math.round(((vendaFinal - custoFinal) / custoFinal) * 10000) / 100;
+    if (margem < 0) return { ok: false, erro: `${item.sku}: o preço de venda está menor que o custo.` };
+    if (margem > 9999) return { ok: false, erro: `${item.sku}: margem acima de 9.999% - confira custo e venda.` };
+  }
+
+  const mudou: Record<string, unknown> = {};
+
+  if (custo !== null || (venda !== null && margem !== null)) {
+    const linha: Record<string, unknown> = { item_id: id, margin_percent: margem };
+    if (custo !== null) linha.preco_custo = custo;
+    const { error } = await admin.from("item_commercial_data").upsert(linha);
+    if (error) return { ok: false, erro: `Falha nos dados comerciais: ${error.message}` };
+    if (custo !== null) {
+      const errCm = await acompanharCustoMedio(admin, id, custo);
+      if (errCm) return { ok: false, erro: errCm };
+      mudou.custo = custo;
+    }
+  }
+
+  if (venda !== null) {
+    const errPreco = await gravarPrecoVarejo(admin, id, venda);
+    if (errPreco) return { ok: false, erro: errPreco };
+    mudou.venda = venda;
+  }
+
+  if (qtd !== null) {
+    const { data: loja } = await admin
+      .from("stock_locations")
+      .select("id")
+      .eq("tenant_id", getCurrentTenantId())
+      .eq("code", "loja")
+      .maybeSingle();
+    if (!loja) return { ok: false, erro: "Local LJ (loja) não encontrado no cadastro de locais." };
+    const { data: saldo } = await admin
+      .from("item_stock_by_location")
+      .select("stock_on_hand")
+      .eq("item_id", id)
+      .eq("location_id", loja.id)
+      .maybeSingle();
+    if (Number(saldo?.stock_on_hand ?? -1) !== qtd) {
+      const { error } = await admin
+        .from("item_stock_by_location")
+        .upsert({ item_id: id, location_id: loja.id, stock_on_hand: qtd }, { onConflict: "item_id,location_id" });
+      if (error) {
+        if (error.message.includes("ESTOQUE_INSUFICIENTE")) {
+          return {
+            ok: false,
+            erro: `${item.sku}: não dá para baixar tanto o estoque, há unidades reservadas em pedido do site ainda não pago.`,
+          };
+        }
+        return { ok: false, erro: `Falha no estoque da LJ: ${error.message}` };
+      }
+      mudou.qtdLoja = { antes: saldo?.stock_on_hand ?? null, depois: qtd };
+    }
+  }
+
+  let ativo = !!item.active;
+  if (input.ativar && !item.active) {
+    const { error } = await admin.from("catalog_items").update({ active: true }).eq("id", id);
+    if (error) return { ok: false, erro: `Falha ao ativar: ${error.message}` };
+    ativo = true;
+    mudou.ativado = true;
+  }
+
+  if (Object.keys(mudou).length === 0) return { ok: true, aviso: `${item.sku}: nada mudou.`, margemPct: margem, ativo };
+
+  await auditar(admin, gestor.id, "produto.salvo_rapido", "catalog_items", id, { sku: item.sku, ...mudou });
+
+  revalidatePath("/configuracoes/cadastro");
+  revalidatePath("/produtos");
+  revalidatePath("/");
+  return { ok: true, margemPct: margem, ativo };
 }
 
 // ---------------------------------------------------------------------------

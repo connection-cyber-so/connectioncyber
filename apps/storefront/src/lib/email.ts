@@ -19,6 +19,10 @@ export type OpcoesEnvio = {
   relatedId?: string | null;
   inReplyTo?: string | null;
   threadId?: string | null;
+  // Copia gravada na trilha (email_messages) no lugar do html enviado.
+  // Usada quando o e-mail leva um link secreto (redefinir senha, NDP 069e2ab):
+  // a equipe le a Caixa de e-mails e nao pode ver o link de outra pessoa.
+  htmlTrilha?: string;
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -105,7 +109,7 @@ export async function enviarEmail(
       to_emails: [para],
       reply_to: opcoes.replyTo ? [opcoes.replyTo] : [],
       subject: assunto,
-      html,
+      html: opcoes.htmlTrilha ?? html,
       actor_user_id: opcoes.actorUserId ?? null,
       related_entity: opcoes.relatedEntity ?? null,
       related_id: opcoes.relatedId ?? null,
@@ -184,9 +188,41 @@ export function templateConvite(
     html: [
       `<p>Olá ${nomeSeguro},</p>`,
       `<p>Seu acesso à área da equipe da loja foi criado com o e-mail <strong>${emailSeguro}</strong>.</p>`,
-      `<p>Use a senha que foi informada fora deste e-mail. Se precisar redefini-la, use “Esqueci a senha” na tela de login.</p>`,
+      `<p>Use a senha que foi informada fora deste e-mail. Se precisar redefini-la, use “Esqueci minha senha” na tela de login.</p>`,
       rodape(),
     ].join(""),
+  };
+}
+
+// Redefinir senha (NDP 069e2ab, 17/12/2026). O link leva o token: vai so no
+// e-mail enviado; a trilha guarda `htmlTrilha`, sem o link. M56: o nome e o
+// da loja (getMarca), e o assunto e fixo porque o limite de 1 pedido a cada
+// 2 minutos procura por ele na trilha.
+export const ASSUNTO_REDEFINIR_SENHA = "Redefinir sua senha";
+
+export function templateRedefinirSenha(
+  link: string,
+  nomeLoja: string
+): { assunto: string; html: string; htmlTrilha: string } {
+  const lojaSegura = escaparHtml(nomeLoja || "loja");
+  const corpo = (alvo: string) =>
+    [
+      "<p>Olá,</p>",
+      `<p>Recebemos um pedido para redefinir a senha da sua conta na ${lojaSegura}.</p>`,
+      alvo,
+      "<p>O link vale por 1 hora e só pode ser usado uma vez.</p>",
+      "<p>Se não foi você que pediu, ignore este e-mail: sua senha continua a mesma.</p>",
+      rodape(),
+    ].join("");
+  const linkSeguro = escaparHtml(link);
+  return {
+    assunto: ASSUNTO_REDEFINIR_SENHA,
+    html: corpo(
+      `<p><a href="${linkSeguro}" style="display:inline-block;padding:12px 22px;border-radius:999px;` +
+        `background:#111;color:#fff;font-weight:700;text-decoration:none">Criar nova senha</a></p>` +
+        `<p style="font-size:12px;color:#555">Se o botão não abrir, copie este endereço no navegador:<br>${linkSeguro}</p>`
+    ),
+    htmlTrilha: corpo("<p>[link de redefinição oculto nesta cópia]</p>"),
   };
 }
 

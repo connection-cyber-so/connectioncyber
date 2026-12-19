@@ -9,6 +9,7 @@ import { podeVerPainel } from "@/lib/painel";
 import { ehLancamento } from "@/lib/lancamento";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CatalogoAdmin, type ItemCatalogoAdmin } from "@/components/catalogo/CatalogoAdmin";
+import { AdminShell } from "@/components/admin/AdminShell";
 import { carregarGrupos } from "@/lib/gruposSetores";
 import { CamadasFundo } from "@/components/FundoRotativo";
 import { getMarca } from "@/lib/marca";
@@ -98,10 +99,16 @@ const OFFSET_SECAO = 130;
 
 export default async function ProdutosPage() {
   // Operacional logado vê o catálogo administrativo dentro do menu lateral do painel;
-  // visitante e revenda seguem na loja.
+  // visitante e revenda seguem na loja. O AdminShell fica aqui, e não num
+  // layout.tsx de /produtos, para a ficha de cada produto (/produtos/[sku])
+  // aparecer igual à do cliente também para a equipe (NDP fec7cc4).
   if (await podeVerPainel()) {
     const [itens, grupos] = await Promise.all([carregarCatalogoAdmin(), carregarGrupos(createAdminClient())]);
-    return <CatalogoAdmin itens={itens} grupos={grupos} />;
+    return (
+      <AdminShell>
+        <CatalogoAdmin itens={itens} grupos={grupos} />
+      </AdminShell>
+    );
   }
   const marca = await getMarca();
   // 0057: secoes por GRUPO do banco; o menu "Todas as Categorias" lista so os

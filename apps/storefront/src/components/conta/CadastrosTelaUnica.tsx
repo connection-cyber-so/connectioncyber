@@ -7,6 +7,8 @@ import { alternarStatus } from "@/app/configuracoes/usuarios/actions";
 import {
   buscarGtinExterno,
   decidirContaCorporativa,
+  excluirProduto,
+  salvarRapidoProduto,
   gerarDescricaoProduto,
   importarProdutoFornecedor,
   removerCliente,
@@ -22,6 +24,7 @@ import { gerarRelatorioProduto, type RelatorioProduto } from "@/app/configuracoe
 import { gerarRelatorioPdf } from "@/lib/relatorio-pdf";
 import { useMarca } from "@/components/marca/MarcaProvider";
 import { ehLancamento, lancamentoPadrao, PRAZO_LANCAMENTO_DIAS } from "@/lib/lancamento";
+import { ProductImage } from "@/components/ProductImage";
 
 const UFS = [
   "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO",
@@ -176,6 +179,38 @@ const css = String.raw`
 .ct-drop button:hover{background:var(--ink-faint)}
 .ct-drop .ct-drop-sub{display:block;font-size:.68rem;font-weight:500;color:var(--ink-soft);margin-top:1px}
 .ct-drop-vazio{padding:9px 10px;font-size:.78rem;color:var(--ink-soft)}
+/* busca de produto com foto, igual a busca da home (17/12/2026), foto maior (96px) */
+.ct-grade-lista{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-4px 0 12px}
+.ct-grade-titulo{font-size:12px;font-weight:700;color:var(--ink-soft,#555)}
+button.ct-grade-item{display:inline-flex;align-items:center;gap:6px;border:1.5px solid #E084AC;background:#FFFFFF;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer;color:var(--ink,#111)}
+button.ct-grade-item.ct-grade-atual{background:var(--pink-100,#FCE7F0);border-color:var(--ink,#111)}
+.ct-grade-sku{font-weight:500;color:var(--ink-soft,#555)}
+.ct-grade-inativo{font-size:10px;background:#EEE;border-radius:999px;padding:1px 6px;color:#555}
+.ct-drop.ct-drop-prod{max-height:min(560px,70vh);padding:6px}
+.ct-drop-linha{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-bottom:6px;padding-right:10px;border-radius:12px;background:var(--pink-100,#FCE7F0);border:1px solid transparent}
+.ct-drop-linha:last-child{margin-bottom:0}
+.ct-drop-linha:hover,.ct-drop-linha:focus-within{border-color:#E084AC}
+.ct-drop-linha.ct-rapido-ok{background:#E8F6EC;border-color:#6CC08A}
+.ct-drop-linha.ct-rapido-err{border-color:#D9534F}
+.ct-drop.ct-drop-prod button.ct-drop-item{display:flex;align-items:center;gap:14px;flex:1 1 300px;min-width:0;width:auto;padding:8px 6px 8px 8px;border-radius:12px;background:transparent;border:none}
+.ct-drop.ct-drop-prod button.ct-drop-item:hover{background:transparent}
+.ct-rapido-dica{display:block;padding:4px 8px 8px;font-size:.72rem;font-weight:600;color:var(--ink-soft)}
+.ct-rapido{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
+.ct-rapido label{display:flex;flex-direction:column;gap:2px;font-size:.66rem;font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.03em}
+.ct-rapido input:not([type=checkbox]){width:92px;padding:7px 8px;border-radius:6px;border:1px solid var(--border);background:#fff;font-size:.85rem;font-weight:600;color:var(--ink);font-family:inherit;text-align:right}
+.ct-rapido input:not([type=checkbox]):focus{outline:2px solid var(--pink-600);outline-offset:0;border-color:var(--pink-600)}
+.ct-rapido label.ct-rapido-ativar{flex-direction:row;align-items:center;gap:5px;padding-bottom:8px;text-transform:none;font-size:.78rem;color:var(--ink)}
+/* a lista fica dentro de .ct-busca, cujo input tem 235px: a caixinha volta ao tamanho dela, colada no texto */
+.ct-rapido label.ct-rapido-ativar input{width:auto;padding:0;margin:0;border:none}
+.ct-rapido-ativo{padding-bottom:8px;font-size:.78rem;font-weight:700;color:#2E7D4F}
+.ct-drop .ct-rapido button.ct-rapido-salvar{width:auto;padding:8px 14px;border-radius:6px;background:var(--pink-600);color:#fff;font-size:.8rem}
+.ct-drop .ct-rapido button.ct-rapido-salvar:hover{background:var(--pink-600);filter:brightness(1.08)}
+.ct-drop .ct-rapido button.ct-rapido-salvar:disabled{opacity:.6;cursor:wait}
+.ct-rapido-msg{align-self:center;max-width:190px;font-size:.74rem;font-weight:700;color:#2E7D4F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct-rapido-err .ct-rapido-msg{color:#B3261E;white-space:normal}
+.ct-drop-item-texto{flex:1;min-width:0}
+.ct-drop-item-nome{display:block;font-size:.88rem;font-weight:700;color:var(--ink);line-height:1.25}
+.ct-drop-item-preco{font-weight:700;font-size:.9rem;white-space:nowrap;color:var(--ink)}
 .ct-nav-prod{display:inline-flex;gap:3px;flex-shrink:0}
 .ct-nav-prod .ct-act{padding:7px 8px}
 .ct-pill{font-size:.66rem;text-transform:uppercase;letter-spacing:.04em;font-weight:700;padding:3px 10px;border-radius:999px;background:#fff;color:var(--ink-soft);border:1px solid var(--border);white-space:nowrap;flex-shrink:0}
@@ -422,6 +457,16 @@ export type ProdutoCad = {
   // 0044: saldo por local de estoque (loja/deposito/cd) — chave = stock_locations.id.
   // Cadastro manual; NAO e o ledger de vendas (item_stock/stock_movements, 0007).
   estoquePorLocal: Record<string, number>;
+};
+
+// Salvar rapido na lista da busca (17/12/2026): o que foi digitado na linha.
+type RapidoLinha = {
+  custo: string;
+  venda: string;
+  qtd: string;
+  ativar: boolean;
+  estado: "" | "salvando" | "ok" | "err";
+  msg: string;
 };
 
 // 0044: local fisico de estoque (loja/deposito/cd) — vem de stock_locations,
@@ -677,6 +722,9 @@ export function CadastrosTelaUnica({
   const [buscaQ, setBuscaQ] = useState("");
   const [buscaAberta, setBuscaAberta] = useState(false);
   const [buscaPos, setBuscaPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  // salvar rapido na lista da busca (17/12/2026): uma linha por produto, com
+  // custo, venda, qtd da LJ e Ativar; chave = id do produto.
+  const [rapido, setRapido] = useState<Record<string, RapidoLinha>>({});
   // menu de relatórios do cadastro (botão Relatório)
   const [relAberto, setRelAberto] = useState(false);
   const [relPos, setRelPos] = useState<{ top: number; left: number } | null>(null);
@@ -808,7 +856,7 @@ export function CadastrosTelaUnica({
           p.gtin.toLowerCase().includes(q) ||
           p.sku.toLowerCase().includes(q)
       )
-      .slice(0, 12);
+      .slice(0, 40);
   }, [buscaQ, produtos]);
 
   function abrirBusca(el: HTMLElement) {
@@ -817,10 +865,102 @@ export function CadastrosTelaUnica({
     setBuscaAberta(true);
   }
 
+  // Grade (0051): modelos do grupo do produto aberto (principal primeiro).
+  // Usa o que esta salvo; muda depois do Salvar.
+  const modelosGrade = useMemo(() => {
+    const atual = produtos.find((x) => x.id === prodId);
+    if (!atual) return null;
+    const grupo = atual.grupoPai || (produtos.some((x) => x.grupoPai === atual.sku && x.sku !== atual.sku) ? atual.sku : null);
+    if (!grupo) return null;
+    const itens = produtos
+      .filter((x) => x.sku === grupo || x.grupoPai === grupo)
+      .sort((a, b) => (a.sku === grupo ? -1 : b.sku === grupo ? 1 : a.sku.localeCompare(b.sku)));
+    return itens.length > 1 ? { grupo, itens } : null;
+  }, [produtos, prodId]);
+
   function escolherDaBusca(p: ProdutoCad) {
     carregarProduto(p);
     setBuscaQ("");
     setBuscaAberta(false);
+  }
+
+  // ---- salvar rapido na lista da busca (17/12/2026) -------------------------
+  // Decisoes do Joaquim: quantidade vai para a LJ e SUBSTITUI o saldo de la;
+  // "Ativar" ja vem marcado e liga o produto. Campo vazio = nao mexe.
+  const lojaLocal = useMemo(() => locaisEstoque.find((l) => l.code === "loja") ?? null, [locaisEstoque]);
+  const num2 = (n: number) => n.toFixed(2).replace(".", ",");
+
+  function linhaRapido(p: ProdutoCad): RapidoLinha {
+    return (
+      rapido[p.id] ?? {
+        custo: p.precoCusto > 0 ? num2(p.precoCusto) : "",
+        venda: p.precoVenda > 0 ? num2(p.precoVenda) : "",
+        qtd: lojaLocal && p.estoquePorLocal[lojaLocal.id] != null ? String(p.estoquePorLocal[lojaLocal.id]) : "",
+        ativar: true,
+        estado: "",
+        msg: "",
+      }
+    );
+  }
+
+  function mudarRapido(p: ProdutoCad, campo: Partial<RapidoLinha>) {
+    setRapido((r) => ({ ...r, [p.id]: { ...linhaRapido(p), ...r[p.id], estado: "", msg: "", ...campo } }));
+  }
+
+  async function salvarRapidoUI(p: ProdutoCad) {
+    const l = linhaRapido(p);
+    // "1.234,56", "12,5" ou "12.50" viram numero; vazio = nao mexe
+    const conv = (t: string): string | null => {
+      if (!t.trim()) return "";
+      const n = lerNum(t);
+      return n === null ? null : String(n);
+    };
+    const custo = conv(l.custo);
+    const venda = conv(l.venda);
+    const qtd = conv(l.qtd);
+    if (custo === null || venda === null || qtd === null) {
+      mudarRapido(p, { estado: "err", msg: "Número inválido." });
+      return;
+    }
+    setRapido((r) => ({ ...r, [p.id]: { ...l, estado: "salvando", msg: "" } }));
+    const res = await salvarRapidoProduto({
+      id: p.id,
+      precoCusto: custo,
+      precoVenda: venda,
+      qtdLoja: lojaLocal ? qtd : "",
+      ativar: !p.ativo && l.ativar,
+    });
+    if (!res.ok) {
+      setRapido((r) => ({ ...r, [p.id]: { ...l, estado: "err", msg: res.erro } }));
+      return;
+    }
+    setRapido((r) => ({ ...r, [p.id]: { ...l, estado: "ok", msg: res.aviso ?? "Salvo" } }));
+    // produto aberto no formulario: acompanha o que acabou de gravar
+    if (prodId === p.id) {
+      if (custo) setVal("ct-prod-custo", brl(Number(custo)));
+      if (venda) setVal("ct-prod-venda", brl(Number(venda)));
+      if (res.margemPct != null) setVal("ct-prod-margem", pct(res.margemPct));
+      if (lojaLocal && qtd) setVal(`ct-prod-estoque-${lojaLocal.id}`, qtd);
+      const inativo = g<HTMLInputElement>("ct-prod-inativo");
+      if (inativo && res.ativo) inativo.checked = false;
+      recalcEstoqueTotal();
+    }
+    router.refresh();
+  }
+
+  // Enter numa linha: salva e leva o cursor para o custo da proxima linha.
+  function teclaRapido(e: React.KeyboardEvent<HTMLInputElement>, p: ProdutoCad, idx: number) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      void salvarRapidoUI(p);
+      const prox = document.querySelector<HTMLInputElement>(`[data-rapido-custo="${idx + 1}"]`);
+      if (prox) {
+        prox.focus();
+        prox.select();
+      }
+    }
+    // Esc volta para a busca (a lista continua; Esc de novo na busca limpa)
+    if (e.key === "Escape") g<HTMLInputElement>("ct-prod-busca")?.focus();
   }
 
   // fecha os dropdowns se o clique cair fora deles (o header tem overflow-x:auto,
@@ -976,8 +1116,18 @@ export function CadastrosTelaUnica({
       precoCusto: val("ct-prod-custo"),
       precoVenda: val("ct-prod-venda"),
       minStock: val("ct-prod-min"),
+      // 0062: so envia o local que o usuario MUDOU. Com a baixa automatica,
+      // uma venda pode ter mexido no saldo depois que a tela abriu; reenviar
+      // o numero antigo "devolveria" a unidade vendida.
       estoquePorLocal: Object.fromEntries(
-        locaisEstoque.map((loc) => [loc.id, val(`ct-prod-estoque-${loc.id}`)])
+        locaisEstoque
+          .map((loc) => [loc.id, val(`ct-prod-estoque-${loc.id}`)] as const)
+          .filter(([locId, v]) => {
+            const orig = prodId
+              ? produtos.find((x) => x.id === prodId)?.estoquePorLocal?.[locId]
+              : undefined;
+            return orig === undefined || lerNum(v) !== orig;
+          })
       ),
       margemPct: val("ct-prod-margem"),
       // Bloco 2 (0031)
@@ -1021,12 +1171,75 @@ export function CadastrosTelaUnica({
     startTransition(async () => {
       const r = await salvarProduto(payload);
       if (r.ok) {
-        setFeedback({ tipo: "ok", texto: "Produto salvo com sucesso." });
+        setFeedback({ tipo: "ok", texto: r.aviso ? `Produto salvo. ${r.aviso}` : "Produto salvo com sucesso." });
         if (r.id) setProdId(r.id);
         router.refresh();
       } else {
         setFeedback({ tipo: "err", texto: r.erro });
       }
+    });
+  }
+
+  // Replicar (17/12/2026): mesmo produto em outra cor/estampa, cada um com o
+  // seu codigo de barras. Copia o formulario como esta e vira um produto NOVO:
+  // limpa codigo interno, codigos de barras, cor e estoque. A copia entra na
+  // grade do original (Opcao A do Joaquim) e o codigo interno vem sugerido
+  // (<principal>-2, -3...). Nada grava ate clicar Salvar.
+  function replicarProdutoUI() {
+    const atual = prodId ? produtos.find((x) => x.id === prodId) : undefined;
+    if (!atual) {
+      setFeedback({ tipo: "err", texto: "Abra um produto já salvo para replicar." });
+      return;
+    }
+    const grupo = (atual.grupoPai || atual.sku).toUpperCase();
+    const usados = new Set(produtos.map((x) => x.sku.toUpperCase()));
+    let n = 2;
+    while (usados.has(`${grupo}-${n}`)) n++;
+    // galeria (item_images) e do produto original: a copia leva a capa como foto
+    if (!val("ct-prod-foto").trim() && fotosProduto.length > 0) {
+      const capa = [...fotosProduto].sort((a, b) => a.position - b.position)[0];
+      setVal("ct-prod-foto", capa.url);
+    }
+    atualizarFotoPreview();
+    setFotosProduto([]);
+    setFotoAtivaPos(0);
+    setProdId(null);
+    setSkuQ(`${grupo}-${n}`);
+    setVal("ct-prod-gtin", "");
+    setVal("ct-prod-gtin-inner", "");
+    setVal("ct-prod-gtin-master", "");
+    syncGtins();
+    setVal("ct-prod-cor", "");
+    setVal("ct-prod-grupo-pai", grupo);
+    locaisEstoque.forEach((loc) => setVal(`ct-prod-estoque-${loc.id}`, ""));
+    recalcEstoqueTotal();
+    setFeedback({
+      tipo: "ok",
+      texto: `Cópia de ${atual.sku} pronta (ainda não salva). Digite o código de barras e a cor e clique Salvar. Ela entra na grade ${grupo}.${atual.cor ? "" : ` Dica: preencha também a cor do ${atual.sku}.`}`,
+    });
+    const gtinEl = g<HTMLInputElement>("ct-prod-gtin");
+    if (gtinEl) gtinEl.focus();
+  }
+
+  // Excluir (17/12/2026): so cadastro sem historico (o servidor confere e
+  // recusa com o motivo). Com historico, o caminho e Inativo.
+  function excluirProdutoUI() {
+    const atual = prodId ? produtos.find((x) => x.id === prodId) : undefined;
+    if (!atual) {
+      setFeedback({ tipo: "err", texto: "Abra um produto já salvo para excluir." });
+      return;
+    }
+    if (!window.confirm(`Excluir o produto ${atual.sku} - ${atual.nome}? Só funciona se ele nunca teve movimento.`)) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const r = await excluirProduto({ id: atual.id });
+      if (!r.ok) {
+        setFeedback({ tipo: "err", texto: r.erro });
+        return;
+      }
+      carregarProduto(null);
+      setFeedback({ tipo: "ok", texto: `Produto ${atual.sku} excluído.` });
+      router.refresh();
     });
   }
 
@@ -1291,6 +1504,9 @@ export function CadastrosTelaUnica({
   );
   const iconeLixeira = (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m2 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7" /></svg>
+  );
+  const iconeCopiar = (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></svg>
   );
   const iconeLupa = (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="6" /><path d="m20 20-3.5-3.5" /></svg>
@@ -1713,7 +1929,11 @@ export function CadastrosTelaUnica({
                 abrirBusca(e.currentTarget);
               }}
               onFocus={(e) => { if (buscaQ.trim()) abrirBusca(e.currentTarget); }}
-              onBlur={() => setTimeout(() => setBuscaAberta(false), 150)}
+              onBlur={(e) => {
+                // foco indo para um campo da lista (salvar rapido): a lista fica aberta
+                if ((e.relatedTarget as HTMLElement | null)?.closest(".ct-drop")) return;
+                setTimeout(() => setBuscaAberta(false), 150);
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && achadosBusca[0]) {
                   e.preventDefault();
@@ -1723,14 +1943,103 @@ export function CadastrosTelaUnica({
               }}
             />
             {buscaAberta && buscaQ.trim() && buscaPos && (
-              <span className="ct-drop" style={{ top: buscaPos.top, left: buscaPos.left, width: Math.max(buscaPos.width, 300) }}>
+              <span
+                className="ct-drop ct-drop-prod"
+                style={(() => {
+                  const largura = Math.min(Math.max(buscaPos.width, 1060), window.innerWidth - 16);
+                  return {
+                    top: buscaPos.top,
+                    left: Math.max(8, Math.min(buscaPos.left, window.innerWidth - largura - 8)),
+                    width: largura,
+                  };
+                })()}
+              >
                 {achadosBusca.length === 0 && <span className="ct-drop-vazio">Nenhum produto com esse nome, código de barras ou interno.</span>}
-                {achadosBusca.map((p) => (
-                  <button key={p.id} type="button" onMouseDown={(e) => { e.preventDefault(); escolherDaBusca(p); }}>
-                    {p.nome}
-                    <span className="ct-drop-sub">{p.sku}{p.gtin ? ` · ${p.gtin}` : ""}</span>
-                  </button>
-                ))}
+                {achadosBusca.length > 0 && (
+                  <span className="ct-rapido-dica">
+                    Digite custo, venda e quantidade da LJ e tecle Enter para salvar e ir para o próximo. Clique na foto ou no nome para abrir o cadastro.
+                  </span>
+                )}
+                {achadosBusca.map((p, idx) => {
+                  // capa: foto da galeria na posição 0; sem galeria, a foto_url do produto
+                  const capa = [...p.fotos].sort((a, b) => a.position - b.position)[0]?.url || p.fotoUrl || null;
+                  const l = linhaRapido(p);
+                  return (
+                    <span key={p.id} className={`ct-drop-linha${l.estado === "ok" ? " ct-rapido-ok" : ""}${l.estado === "err" ? " ct-rapido-err" : ""}`}>
+                      <button type="button" className="ct-drop-item" onMouseDown={(e) => { e.preventDefault(); escolherDaBusca(p); }}>
+                        <ProductImage
+                          fotoUrl={capa}
+                          category={p.categoria}
+                          name={p.nome}
+                          iconSize={36}
+                          style={{ width: 96, height: 96, flex: "0 0 96px", borderRadius: 10, background: "#FFFFFF" }}
+                        />
+                        <span className="ct-drop-item-texto">
+                          <span className="ct-drop-item-nome">{p.nome}</span>
+                          <span className="ct-drop-sub">
+                            SKU {p.sku}
+                            {p.gtin ? ` · ${p.gtin}` : ""}
+                            {p.categoria ? ` · ${p.categoria}` : ""}
+                          </span>
+                        </span>
+                      </button>
+                      <span className="ct-rapido" role="group" aria-label={`Salvar rápido: ${p.nome}`}>
+                        <label>
+                          Custo
+                          <input
+                            data-rapido-custo={idx}
+                            inputMode="decimal"
+                            placeholder="0,00"
+                            value={l.custo}
+                            onChange={(e) => mudarRapido(p, { custo: e.target.value })}
+                            onKeyDown={(e) => teclaRapido(e, p, idx)}
+                          />
+                        </label>
+                        <label>
+                          Venda
+                          <input
+                            inputMode="decimal"
+                            placeholder="0,00"
+                            value={l.venda}
+                            onChange={(e) => mudarRapido(p, { venda: e.target.value })}
+                            onKeyDown={(e) => teclaRapido(e, p, idx)}
+                          />
+                        </label>
+                        {lojaLocal && (
+                          <label>
+                            Qtd. LJ
+                            <input
+                              inputMode="numeric"
+                              placeholder="0"
+                              value={l.qtd}
+                              onChange={(e) => mudarRapido(p, { qtd: e.target.value })}
+                              onKeyDown={(e) => teclaRapido(e, p, idx)}
+                            />
+                          </label>
+                        )}
+                        {p.ativo ? (
+                          <span className="ct-rapido-ativo">Ativo</span>
+                        ) : (
+                          <label className="ct-rapido-ativar">
+                            <input type="checkbox" checked={l.ativar} onChange={(e) => mudarRapido(p, { ativar: e.target.checked })} />
+                            Ativar
+                          </label>
+                        )}
+                        <button
+                          type="button"
+                          className="ct-rapido-salvar"
+                          disabled={l.estado === "salvando"}
+                          onClick={() => void salvarRapidoUI(p)}
+                        >
+                          {l.estado === "salvando" ? "..." : "Salvar"}
+                        </button>
+                        <span className="ct-rapido-msg" role="status" title={l.msg}>
+                          {l.estado === "ok" ? `\u2713 ${l.msg}` : l.estado === "err" ? l.msg : ""}
+                        </span>
+                      </span>
+                    </span>
+                  );
+                })}
               </span>
             )}
           </span>
@@ -1745,6 +2054,24 @@ export function CadastrosTelaUnica({
             {iconeCheck}{salvando ? "Salvando..." : "Salvar"}
           </button>
           <button className="ct-act" onClick={() => carregarProduto(null)}>{iconePlus}Incluir</button>
+          <button
+            id="ct-btn-replicar"
+            className="ct-act"
+            title="Copia este produto para cadastrar outra cor ou estampa (muda só código de barras, cor e código interno)"
+            onClick={replicarProdutoUI}
+            disabled={!prodId || salvando}
+          >
+            {iconeCopiar}Replicar
+          </button>
+          <button
+            id="ct-btn-excluir-produto"
+            className="ct-act"
+            title="Exclui só produto sem nenhum movimento (estoque, venda, compra, orçamento)"
+            onClick={excluirProdutoUI}
+            disabled={!prodId || salvando}
+          >
+            {iconeLixeira}Excluir
+          </button>
           <button className="ct-act" onClick={() => setMostrarImport((v) => !v)} aria-pressed={mostrarImport}>{iconeLupa}Busca web</button>
           <button
             id="ct-btn-relatorio"
@@ -1974,6 +2301,27 @@ export function CadastrosTelaUnica({
               <div className="ct-field"><label>Grade <span className="ct-hint">código do principal; vazio = produto único</span></label><input id="ct-prod-grupo-pai" placeholder="ex.: BLT38" /></div>
               <div className="ct-field"><label>Cor / modelo <span className="ct-hint">rótulo no seletor da página</span></label><input id="ct-prod-cor" placeholder="ex.: Modelo 2" /></div>
             </div>
+            {modelosGrade && (
+              <div className="ct-grade-lista" data-testid="ct-grade-lista">
+                <span className="ct-grade-titulo">
+                  Modelos da grade {modelosGrade.grupo} ({modelosGrade.itens.length}):
+                </span>
+                {modelosGrade.itens.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className={"ct-grade-item" + (m.id === prodId ? " ct-grade-atual" : "")}
+                    aria-current={m.id === prodId ? "true" : undefined}
+                    title={`${m.sku} · ${m.nome}`}
+                    onClick={() => carregarProduto(m)}
+                  >
+                    {m.sku === modelosGrade.grupo ? "Principal" : m.cor || m.sku}
+                    <span className="ct-grade-sku">{m.sku}</span>
+                    {!m.ativo && <span className="ct-grade-inativo">inativo</span>}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="ct-row ct-r2" style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap" }}>
               <label className="ct-checkline"><input type="checkbox" id="ct-prod-oculta-preco" />Não imprimir na tabela de preços</label>
               <label className="ct-checkline"><input type="checkbox" id="ct-prod-inativo" />Inativo</label>
