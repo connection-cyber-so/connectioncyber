@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { VarejoProduct } from "@/lib/products";
 import { useCart } from "@/components/carrinho/CartProvider";
 import { SelosConfianca } from "@/components/loja/SelosConfianca";
+import { nomeComVariante } from "@/lib/grade";
 
 function formatPrice(value: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
@@ -129,7 +130,7 @@ export function ProductActions({
                 setAviso(AVISO_SOB_CONSULTA);
                 return;
               }
-              addCarrinho({ id: produto.id, sku: produto.sku, name: produto.name, price: produto.price }, qtd);
+              addCarrinho({ id: produto.id, sku: produto.sku, name: nomeComVariante(produto.name, produto.cor, produto.tamanho), price: produto.price }, qtd);
               // o carrinho grava no localStorage num efeito: espera o render antes de sair
               window.setTimeout(() => {
                 window.location.href = "/checkout";
@@ -154,7 +155,7 @@ export function ProductActions({
           <button
             type="button"
             onClick={() => {
-              addCarrinho({ id: produto.id, sku: produto.sku, name: produto.name, price: produto.price }, qtd);
+              addCarrinho({ id: produto.id, sku: produto.sku, name: nomeComVariante(produto.name, produto.cor, produto.tamanho), price: produto.price }, qtd);
               marcarFeito(setFeitoCarrinho);
             }}
             style={{
@@ -249,7 +250,7 @@ export function ProductActions({
               setAviso(AVISO_SOB_CONSULTA);
               return;
             }
-            addCarrinho({ id: produto.id, sku: produto.sku, name: produto.name, price: produto.price });
+            addCarrinho({ id: produto.id, sku: produto.sku, name: nomeComVariante(produto.name, produto.cor, produto.tamanho), price: produto.price });
             marcarFeito(setFeitoCarrinho);
           }}
           style={iconeStyle(feitoCarrinho, semEstoque)}

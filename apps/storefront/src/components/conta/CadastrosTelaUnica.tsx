@@ -15,6 +15,9 @@ import {
   salvarCliente,
   salvarEmpresa,
   salvarProduto,
+  salvarTamanhosGrade,
+  enviarFotoProduto,
+  removerFotoProduto,
   type ClienteInput,
   type DecisaoCorporativa,
   type EmpresaInput,
@@ -25,6 +28,7 @@ import { gerarRelatorioPdf } from "@/lib/relatorio-pdf";
 import { useMarca } from "@/components/marca/MarcaProvider";
 import { ehLancamento, lancamentoPadrao, PRAZO_LANCAMENTO_DIAS } from "@/lib/lancamento";
 import { ProductImage } from "@/components/ProductImage";
+import { rotuloVariante, TAMANHOS_PADRAO } from "@/lib/grade";
 
 const UFS = [
   "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO",
@@ -446,10 +450,12 @@ export type ProdutoCad = {
   lancamentoAte: string;
   grupoPai: string | null;
   cor: string | null;
+  // M56-G3 (D22): tamanho da variante (ex.: M); null = sem tamanho.
+  tamanho: string | null;
   lastAdjustedAt: string;
   // 0032: foto do produto (URL servida pelo fornecedor, ex. Reval /imagem/...)
   fotoUrl: string;
-  // 0048: galeria por produto (item_images) - position 0 = capa, 1-4 = secundarias.
+  // 0048: galeria por produto (item_images) - position 0 = capa, 1-5 = secundarias (M56-G3, D21).
   fotos: { url: string; position: number }[];
   // 0038 (entrega 5 — Catálogo com IA): descrição pública da vitrine.
   // Gerada pela IA mas gravada só após aprovação do dono (salvarProduto).
@@ -599,6 +605,7 @@ export function CadastrosTelaUnica({
   clientes = [],
   locaisEstoque = [],
   setoresLoja = [],
+  tamanhosGrade = [...TAMANHOS_PADRAO],
 }: {
   fornecedoresReais?: FornecedorCad[];
   revendas?: RevendaCad[];
@@ -609,6 +616,8 @@ export function CadastrosTelaUnica({
   locaisEstoque?: LocalEstoqueCad[];
   /** 0057: setor -> grupo da loja (catalog_setores), ja na ordem do menu. */
   setoresLoja?: SetorLojaCad[];
+  /** M56-G3 (1A): lista de tamanhos da loja (tenant_branding.branding_tokens.grade). */
+  tamanhosGrade?: string[];
 }) {
   const params = useSearchParams();
   const telaUrl = params?.get("tela") ?? "cliente";
@@ -675,6 +684,21 @@ export function CadastrosTelaUnica({
   // aqui; o vinculo em si e feito por migration/script, nao por esta tela.
   const [fotosProduto, setFotosProduto] = useState<{ url: string; position: number }[]>([]);
   const [fotoAtivaPos, setFotoAtivaPos] = useState(0);
+  // M56-G3 (E6): envio de foto pelo painel (capa + 5); null = nenhum envio em curso.
+  const [fotoEnviando, setFotoEnviando] = useState<number | null>(null);
+  // M56-G3 (1A): lista de tamanhos da loja, editavel aqui mesmo.
+  const [tamanhosLoja, setTamanhosLoja] = useState<string[]>(tamanhosGrade);
+  const [editandoTamanhos, setEditandoTamanhos] = useState(false);
+  const [textoTamanhos, setTextoTamanhos] = useState("");
+  // O select e nao controlado (setVal): as opcoes precisam conter todo tamanho
+  // ja gravado, mesmo o que saiu da lista da loja, senao o valor some ao abrir.
+  const opcoesTamanho = useMemo(() => {
+    const vistos = new Set(tamanhosLoja.map((t) => t.toLowerCase()));
+    const extras = produtos
+      .map((x) => x.tamanho)
+      .filter((t): t is string => !!t && !vistos.has(t.toLowerCase()) && (vistos.add(t.toLowerCase()), true));
+    return [...tamanhosLoja, ...extras];
+  }, [tamanhosLoja, produtos]);
   // Setores: a lista DERIVA dos produtos cadastrados (catalog_items.category,
   // page.tsx select) — não existe cadastro separado de setor. O que você digitar
   // aqui novo vai para category no Salvar e o router.refresh() pós-salvamento
@@ -1045,6 +1069,7 @@ export function CadastrosTelaUnica({
     if (inativo) inativo.checked = p ? !p.ativo : false;
     setVal("ct-prod-grupo-pai", p?.grupoPai ?? "");
     setVal("ct-prod-cor", p?.cor ?? "");
+    setVal("ct-prod-tamanho", p?.tamanho ?? "");
     const ofertaEl = g<HTMLInputElement>("ct-prod-oferta");
     if (ofertaEl) ofertaEl.checked = p?.emOferta ?? false;
     const destaqueEl = g<HTMLInputElement>("ct-prod-destaque");
@@ -1159,6 +1184,7 @@ export function CadastrosTelaUnica({
       hidePriceTable: g<HTMLInputElement>("ct-prod-oculta-preco")?.checked ?? false,
       grupoPai: val("ct-prod-grupo-pai"),
       cor: val("ct-prod-cor"),
+      tamanho: val("ct-prod-tamanho"),
       emOferta: g<HTMLInputElement>("ct-prod-oferta")?.checked ?? false,
       emDestaque: g<HTMLInputElement>("ct-prod-destaque")?.checked ?? false,
       lancamentoAte: g<HTMLInputElement>("ct-prod-lancamento")?.checked
@@ -1210,15 +1236,77 @@ export function CadastrosTelaUnica({
     setVal("ct-prod-gtin-master", "");
     syncGtins();
     setVal("ct-prod-cor", "");
+    setVal("ct-prod-tamanho", "");
     setVal("ct-prod-grupo-pai", grupo);
     locaisEstoque.forEach((loc) => setVal(`ct-prod-estoque-${loc.id}`, ""));
     recalcEstoqueTotal();
     setFeedback({
       tipo: "ok",
-      texto: `Cópia de ${atual.sku} pronta (ainda não salva). Digite o código de barras e a cor e clique Salvar. Ela entra na grade ${grupo}.${atual.cor ? "" : ` Dica: preencha também a cor do ${atual.sku}.`}`,
+      texto: `Cópia de ${atual.sku} pronta (ainda não salva). Digite o código de barras, a cor e o tamanho e clique Salvar. Ela entra na grade ${grupo}.${atual.cor ? "" : ` Dica: preencha também a cor do ${atual.sku}.`}`,
     });
     const gtinEl = g<HTMLInputElement>("ct-prod-gtin");
     if (gtinEl) gtinEl.focus();
+  }
+
+  // M56-G3 (E6): foto do produto pelo painel. So produto ja salvo (precisa do id).
+  async function enviarFoto(posicao: number, arquivo: File | undefined) {
+    if (!arquivo) return;
+    if (!prodId) {
+      setFeedback({ tipo: "err", texto: "Salve o produto antes de enviar fotos." });
+      return;
+    }
+    if (arquivo.size > 2 * 1024 * 1024) {
+      setFeedback({ tipo: "err", texto: "Imagem acima de 2 MB. Reduza e tente de novo." });
+      return;
+    }
+    const fd = new FormData();
+    fd.set("itemId", prodId);
+    fd.set("posicao", String(posicao));
+    fd.set("foto", arquivo);
+    setFotoEnviando(posicao);
+    try {
+      const r = await enviarFotoProduto(fd);
+      if (!r.ok) {
+        setFeedback({ tipo: "err", texto: r.erro });
+        return;
+      }
+      setFotosProduto(r.fotos ?? []);
+      setFotoAtivaPos(posicao);
+      setFeedback({ tipo: "ok", texto: posicao === 0 ? "Capa enviada." : `Foto ${posicao} enviada.` });
+      router.refresh();
+    } finally {
+      setFotoEnviando(null);
+    }
+  }
+
+  async function tirarFoto(posicao: number) {
+    if (!prodId) return;
+    setFotoEnviando(posicao);
+    try {
+      const r = await removerFotoProduto({ itemId: prodId, posicao });
+      if (!r.ok) {
+        setFeedback({ tipo: "err", texto: r.erro });
+        return;
+      }
+      setFotosProduto(r.fotos ?? []);
+      setFotoAtivaPos(0);
+      setFeedback({ tipo: "ok", texto: posicao === 0 ? "Capa retirada." : `Foto ${posicao} retirada.` });
+      router.refresh();
+    } finally {
+      setFotoEnviando(null);
+    }
+  }
+
+  async function gravarTamanhos() {
+    const r = await salvarTamanhosGrade({ texto: textoTamanhos });
+    if (!r.ok) {
+      setFeedback({ tipo: "err", texto: r.erro });
+      return;
+    }
+    setTamanhosLoja(r.lista ?? []);
+    setEditandoTamanhos(false);
+    setFeedback({ tipo: "ok", texto: `Tamanhos da loja: ${(r.lista ?? []).join(", ")}.` });
+    router.refresh();
   }
 
   // Excluir (17/12/2026): so cadastro sem historico (o servidor confere e
@@ -2297,10 +2385,47 @@ export function CadastrosTelaUnica({
               <span id="ct-prod-estoque-alerta" className="ct-alerta-compra" style={{ display: "none" }} />
             </div>
 
-            <div className="ct-row ct-r2">
+            <div className="ct-row ct-r3">
               <div className="ct-field"><label>Grade <span className="ct-hint">código do principal; vazio = produto único</span></label><input id="ct-prod-grupo-pai" placeholder="ex.: BLT38" /></div>
-              <div className="ct-field"><label>Cor / modelo <span className="ct-hint">rótulo no seletor da página</span></label><input id="ct-prod-cor" placeholder="ex.: Modelo 2" /></div>
+              <div className="ct-field"><label>Cor / modelo <span className="ct-hint">rótulo no seletor da página</span></label><input id="ct-prod-cor" placeholder="ex.: Azul" /></div>
+              <div className="ct-field">
+                <label>
+                  Tamanho{" "}
+                  <button
+                    type="button"
+                    className="ct-hint"
+                    data-testid="ct-tamanhos-editar"
+                    style={{ border: 0, background: "none", padding: 0, cursor: "pointer", textDecoration: "underline" }}
+                    onClick={() => {
+                      setTextoTamanhos(tamanhosLoja.join(", "));
+                      setEditandoTamanhos((v) => !v);
+                    }}
+                  >
+                    tamanhos da loja
+                  </button>
+                </label>
+                <select id="ct-prod-tamanho" defaultValue="">
+                  <option value="">sem tamanho</option>
+                  {opcoesTamanho.map((t) => (
+                    <option key={t} value={t}>{t}</option>
+                  ))}
+                </select>
+              </div>
             </div>
+            {editandoTamanhos && (
+              <div className="ct-row" data-testid="ct-tamanhos-loja" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <label htmlFor="ct-tamanhos-texto" style={{ fontSize: 12 }}>Tamanhos da loja, na ordem da página (vírgula entre eles):</label>
+                <input
+                  id="ct-tamanhos-texto"
+                  value={textoTamanhos}
+                  onChange={(e) => setTextoTamanhos(e.target.value)}
+                  placeholder="P, M, G, GG, XG"
+                  style={{ flex: "1 1 220px" }}
+                />
+                <button type="button" className="ct-act primary" onClick={gravarTamanhos}>Salvar tamanhos</button>
+                <button type="button" className="ct-act" onClick={() => setEditandoTamanhos(false)}>Cancelar</button>
+              </div>
+            )}
             {modelosGrade && (
               <div className="ct-grade-lista" data-testid="ct-grade-lista">
                 <span className="ct-grade-titulo">
@@ -2312,10 +2437,10 @@ export function CadastrosTelaUnica({
                     type="button"
                     className={"ct-grade-item" + (m.id === prodId ? " ct-grade-atual" : "")}
                     aria-current={m.id === prodId ? "true" : undefined}
-                    title={`${m.sku} · ${m.nome}`}
+                    title={`${m.sku} · ${m.nome}${rotuloVariante(m.cor, m.tamanho) ? ` · ${rotuloVariante(m.cor, m.tamanho)}` : ""}`}
                     onClick={() => carregarProduto(m)}
                   >
-                    {m.sku === modelosGrade.grupo ? "Principal" : m.cor || m.sku}
+                    {m.sku === modelosGrade.grupo ? "Principal" : rotuloVariante(m.cor, m.tamanho) || m.sku}
                     <span className="ct-grade-sku">{m.sku}</span>
                     {!m.ativo && <span className="ct-grade-inativo">inativo</span>}
                   </button>
@@ -2412,44 +2537,79 @@ export function CadastrosTelaUnica({
                 <div className="ct-field"><textarea id="ct-prod-observacoes" placeholder="Observações internas..." /></div>
               </div>
               <div className={`ct-extra-panel${extra.produto === "foto" ? " on" : ""}`}>
-                {fotosProduto.length === 0 ? (
-                  <div className="ct-status"><span>Nenhuma foto vinculada ainda para este produto.</span></div>
-                ) : (
-                  <>
-                    <img
-                      src={(fotosProduto.find((f) => f.position === fotoAtivaPos) ?? fotosProduto[0]).url}
-                      alt=""
-                      style={{ width: 220, height: 220, objectFit: "contain", borderRadius: 8, border: "1px solid var(--ct-border, #ddd)", background: "#fff" }}
-                    />
-                    {fotosProduto.length > 1 && (
-                      <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
-                        {fotosProduto.map((f) => (
-                          <img
-                            key={f.position}
-                            src={f.url}
-                            alt=""
-                            onClick={() => setFotoAtivaPos(f.position)}
-                            style={{
-                              width: 48,
-                              height: 48,
-                              objectFit: "cover",
-                              borderRadius: 6,
-                              cursor: "pointer",
-                              border: f.position === fotoAtivaPos ? "2px solid var(--cta, #2a8f6b)" : "1px solid var(--ct-border, #ddd)",
+                {fotosProduto.length > 0 && (
+                  <img
+                    src={(fotosProduto.find((f) => f.position === fotoAtivaPos) ?? fotosProduto[0]).url}
+                    alt=""
+                    style={{ width: 220, height: 220, objectFit: "contain", borderRadius: 8, border: "1px solid var(--ct-border, #ddd)", background: "#fff" }}
+                  />
+                )}
+                {/* M56-G3 (E6, D21): capa + 5 fotos, enviadas daqui (jpg, png ou webp ate 2 MB). */}
+                <div data-testid="ct-fotos-slots" style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+                  {[0, 1, 2, 3, 4, 5].map((pos) => {
+                    const foto = fotosProduto.find((f) => f.position === pos);
+                    const ocupado = fotoEnviando !== null;
+                    return (
+                      <div key={pos} data-posicao={pos} style={{ width: 84, textAlign: "center", fontSize: 11 }}>
+                        <div
+                          onClick={() => foto && setFotoAtivaPos(pos)}
+                          style={{
+                            width: 84,
+                            height: 84,
+                            borderRadius: 6,
+                            background: "#fff",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            cursor: foto ? "pointer" : "default",
+                            border: foto && pos === fotoAtivaPos ? "2px solid var(--cta, #2a8f6b)" : "1px dashed var(--ct-border, #ccc)",
+                          }}
+                        >
+                          {foto ? (
+                            <img src={foto.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 6 }} />
+                          ) : (
+                            <span style={{ opacity: 0.5 }}>vazio</span>
+                          )}
+                        </div>
+                        <div style={{ marginTop: 3, fontWeight: 700 }}>{pos === 0 ? "Capa" : `Foto ${pos}`}</div>
+                        <label
+                          style={{ display: "block", cursor: prodId && !ocupado ? "pointer" : "not-allowed", textDecoration: "underline", opacity: prodId && !ocupado ? 1 : 0.5 }}
+                        >
+                          {fotoEnviando === pos ? "enviando..." : foto ? "Trocar" : "Enviar"}
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            disabled={!prodId || ocupado}
+                            aria-label={pos === 0 ? "Enviar capa" : `Enviar foto ${pos}`}
+                            style={{ display: "none" }}
+                            onChange={(e) => {
+                              const arq = e.target.files?.[0];
+                              e.target.value = "";
+                              void enviarFoto(pos, arq);
                             }}
                           />
-                        ))}
+                        </label>
+                        {foto && (
+                          <button
+                            type="button"
+                            disabled={ocupado}
+                            onClick={() => void tirarFoto(pos)}
+                            style={{ border: 0, background: "none", padding: 0, fontSize: 11, color: "var(--ct-danger, #b3261e)", cursor: "pointer", textDecoration: "underline" }}
+                          >
+                            Tirar
+                          </button>
+                        )}
                       </div>
-                    )}
-                    <div className="ct-status" style={{ marginTop: 8 }}>
-                      <span>
-                        {fotosProduto.length === 1
-                          ? "Só a foto principal cadastrada - as secundárias aparecem aqui quando forem vinculadas."
-                          : `${fotosProduto.length} fotos vinculadas - clique numa miniatura pra ver.`}
-                      </span>
-                    </div>
-                  </>
-                )}
+                    );
+                  })}
+                </div>
+                <div className="ct-status" style={{ marginTop: 8 }}>
+                  <span>
+                    {!prodId
+                      ? "Salve o produto antes de enviar fotos."
+                      : `${fotosProduto.length} de 6 fotos. A capa aparece no card da loja; as outras, na página do produto.`}
+                  </span>
+                </div>
               </div>
               <div className={`ct-extra-panel${extra.produto === "detalhes" ? " on" : ""}`}>
                 <div className="ct-field">

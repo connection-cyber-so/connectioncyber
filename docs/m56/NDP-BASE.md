@@ -17,7 +17,20 @@ ndp_migration: 0064
 | 15 a 16/12/2026 | G1 e G2 (cópia inicial) | migrations até `0061` (`ddd84a1`); código `bda65d3` | `RELATORIO-M56-G1-ESPELHO-NDP.md`, `RELATORIO-M56-G2-VITRINE-ESPELHO.md` |
 | 18 e 19/12/2026 | SYNC-NDP-01 (concluída; `0079` no TESTE, 9/9 ok; M1 vai na SYNC-NDP-02) | `bda65d3` → `0a80f07`; `0062` e `0063` | `RELATORIO-M56-SYNC-NDP-01.md` |
 | 19/12/2026 | SYNC-NDP-02 (`0080` no TESTE, 12/12 ok; M1 fechado; commit `918232b` com push em 19/12; variáveis da Vercel adiadas até o projeto `connectioncyber-vitrine`) | `0a80f07` → `2a7514f`; `0064` | `RELATORIO-M56-SYNC-NDP-02.md` |
-| 19/12/2026 | SYNC-NDP-03 (sem migration; "esqueci a senha" opção 1 e `/conta/criar`; validada no localhost) | `2a7514f` → `f63ad15`; `0064` | `RELATORIO-M56-SYNC-NDP-03.md` |
+| 19/12/2026 | SYNC-NDP-03 (sem migration; "esqueci a senha" opção 1 e `/conta/criar`; validada no localhost; commit `49efb0a` com push em 19/12) | `2a7514f` → `f63ad15`; `0064` | `RELATORIO-M56-SYNC-NDP-03.md` |
+
+## Arquivos que divergem da NDP de propósito
+Na próxima sincronização, um diff da NDP nestes arquivos não entra direto: tem de ser juntado à mão, mantendo o que é só da M56.
+
+| Arquivo (`apps/storefront/src/`) | Desde | Por quê |
+|---|---|---|
+| `components/produtos/SeletorGrade.tsx` (só existe aqui) | G3, 19/12/2026 | Seletores Cor e Tamanho (D22) |
+| `app/produtos/[sku]/page.tsx` | G3 | Usa o `SeletorGrade` quando a grade tem tamanho; o seletor da NDP fica para grade sem tamanho |
+| `lib/products.ts` | G3 | Campo `tamanho`; grade buscada com 2 consultas `.eq` (achado A3); galeria com fotos 1 a 5 |
+| `components/produtos/GaleriaProduto.tsx` | G3 | Mostra 6 fotos (capa + 5, D21) |
+| `components/produtos/ProductActions.tsx`, `app/checkout/actions.ts` | G3 | Nome "Produto (Azul · M)" no carrinho e no pedido |
+| `app/configuracoes/cadastro/actions.ts`, `components/conta/CadastrosTelaUnica.tsx` | G3 | Tamanho, lista de tamanhos da loja e envio de fotos no painel |
+| `lib/grade.ts`, `lib/grade-empresa.ts`, `lib/foto-produto.ts` (só existem aqui) | G3 | Regras da grade com tamanho e das fotos |
 
 ## Como sincronizar (resumo)
 1. `node scripts/m56-ndp-diff.mjs` (só leitura): lista commits, migrations e arquivos novos da NDP desde o marco.

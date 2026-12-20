@@ -8,6 +8,7 @@ import { checkoutAberto } from "@/lib/checkout";
 import { criarPreferencia, mpConfigurado } from "@/lib/mercadopago";
 import { beneficioClube } from "@/lib/clube";
 import { enviarEmail, templatePedidoCriado, codigoPedido } from "@/lib/email";
+import { nomeComVariante } from "@/lib/grade";
 
 // Finalização de compra (F3/F6). Regras de ouro:
 //  - preço/título NUNCA vêm do navegador: item_prices é lido aqui com o canal
@@ -259,7 +260,7 @@ export async function finalizarCheckout(input: {
   const [catalogoRes, precosRes] = await Promise.all([
     admin
       .from("catalog_items")
-      .select("id, sku, name")
+      .select("id, sku, name, cor, tamanho")
       .eq("tenant_id", getCurrentTenantId())
       .in("id", ids)
       .eq("active", true),
@@ -276,7 +277,14 @@ export async function finalizarCheckout(input: {
   }
 
   const catalogo = new Map(
-    (catalogoRes.data ?? []).map((c) => [c.id as string, { sku: c.sku as string, name: c.name as string }])
+    // M56-G3 (E5): o nome do pedido leva a variante, ex.: "Blusa (Azul · M)"
+    (catalogoRes.data ?? []).map((c) => [
+      c.id as string,
+      {
+        sku: c.sku as string,
+        name: nomeComVariante(c.name as string, (c.cor as string | null) ?? null, (c.tamanho as string | null) ?? null),
+      },
+    ])
   );
   const faltando = ids.filter((id) => !catalogo.has(id));
   if (faltando.length > 0) {

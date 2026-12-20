@@ -7,6 +7,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentTenantId } from "@/lib/tenant";
 import { gerarTexto } from "@/lib/ia";
 import { getMarca } from "@/lib/marca";
+import { combinacaoRepetida, lerListaTamanhos, limparTamanho, rotuloVariante } from "@/lib/grade";
+import { caminhoFoto, posicaoValida, validarFoto } from "@/lib/foto-produto";
 
 // Cadastros (F8.1): a empresa emitente e o produto passaram a persistir de
 // verdade (antes eram formularios de exemplo hardcoded). Escrita deny-all no
@@ -262,6 +264,8 @@ export type ProdutoInput = {
   lancamentoAte: string;
   grupoPai: string;
   cor: string;
+  // M56-G3 (D22): tamanho da variante (lista da empresa); "" = sem tamanho.
+  tamanho: string;
   lastAdjustedAt: string;
   // 0032: foto do produto (URL servida pelo fornecedor, ex. Reval /imagem/...)
   fotoUrl: string;
@@ -343,6 +347,24 @@ async function conferirGrade(
     ? `Atenção: o principal ${principal.sku} está inativo, então este modelo não aparece no site.`
     : undefined;
   return { ok: true, grupoPai: principal.sku, aviso };
+}
+
+// M56-G3 (E3): dentro da mesma grade, cor + tamanho nao se repetem. Cada
+// combinacao e uma variante com SKU, preco e estoque proprios (D22).
+async function conferirCombinacao(
+  admin: ReturnType<typeof createAdminClient>,
+  p: { itemId: string | null; grupoPai: string | null; cor: string | null; tamanho: string | null }
+): Promise<string | null> {
+  if (!p.grupoPai) return null;
+  const { data, error } = await admin
+    .from("catalog_items")
+    .select("id, sku, cor, tamanho")
+    .eq("grupo_pai", p.grupoPai);
+  if (error) return `Não consegui conferir a grade: ${error.message}`;
+  const repetida = combinacaoRepetida(data ?? [], { id: p.itemId, cor: p.cor, tamanho: p.tamanho });
+  if (!repetida) return null;
+  const rotulo = rotuloVariante(p.cor, p.tamanho);
+  return `Grade: ${rotulo} já existe nesta grade (${repetida.sku}). Mude a cor ou o tamanho.`;
 }
 
 type AdminClient = ReturnType<typeof createAdminClient>;
@@ -432,6 +454,9 @@ export async function salvarProduto(input: ProdutoInput): Promise<ResultadoAcao 
   const emDestaque = input.emDestaque === true;
   let grupoPai = (input.grupoPai ?? "").trim().toUpperCase() || null;
   const cor = (input.cor ?? "").trim() || null;
+  const tamanhoDigitado = (input.tamanho ?? "").trim();
+  const tamanho = limparTamanho(tamanhoDigitado);
+  if (tamanhoDigitado && !tamanho) return { ok: false, erro: "Tamanho inválido: use até 20 letras ou números." };
   const lastAdj = (input.lastAdjustedAt ?? "").trim();
   if (lastAdj && !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(lastAdj)) {
     return { ok: false, erro: "Data do último reajuste inválida." };
@@ -523,6 +548,8 @@ export async function salvarProduto(input: ProdutoInput): Promise<ResultadoAcao 
   const grade = await conferirGrade(admin, { itemId, sku, grupoPai, ativo: input.ativo });
   if (!grade.ok) return grade;
   grupoPai = grade.grupoPai;
+  const erroCombinacao = await conferirCombinacao(admin, { itemId, grupoPai, cor, tamanho });
+  if (erroCombinacao) return { ok: false, erro: erroCombinacao };
 
   // 18/12/2026: tudo que pode ser recusado por regra e conferido ANTES da
   // primeira gravacao. Antes, GTIN repetido ou estoque invalido so apareciam
@@ -563,6 +590,7 @@ export async function salvarProduto(input: ProdutoInput): Promise<ResultadoAcao 
         lancamento_ate: lancamentoAte || null,
         grupo_pai: grupoPai,
         cor: cor,
+        tamanho,
         last_adjusted_at: lastAdj || null,
         foto_url: fotoUrl || null,
         description: descricao || null,
@@ -592,6 +620,7 @@ export async function salvarProduto(input: ProdutoInput): Promise<ResultadoAcao 
         lancamento_ate: lancamentoAte || null,
         grupo_pai: grupoPai,
         cor: cor,
+        tamanho,
         last_adjusted_at: lastAdj || null,
         foto_url: fotoUrl || null,
         description: descricao || null,
@@ -1578,4 +1607,138 @@ export async function decidirContaCorporativa(input: {
             ? `${antes.razao_social} bloqueada.`
             : `${antes.razao_social} recusada.`,
   };
+}
+
+// ---- M56-G3: lista de tamanhos da empresa (decisao 1A) --------------------
+// Fica em tenant_branding.branding_tokens.grade.tamanhos, sem migration. So
+// a chave `grade` muda: marca, cores e o resto dos tokens ficam como estao.
+export async function salvarTamanhosGrade(input: { texto: string }): Promise<ResultadoAcao & { lista?: string[] }> {
+  const gestor = await gestaoAtual();
+  if (!gestor) return { ok: false, erro: "Sem permissão para esta ação." };
+  const lida = lerListaTamanhos(input?.texto ?? "");
+  if (!lida.ok) return lida;
+
+  const admin = createAdminClient();
+  const { data: atual, error: errLer } = await admin.from("tenant_branding").select("branding_tokens").maybeSingle();
+  if (errLer) return { ok: false, erro: `Não consegui ler a configuração da loja: ${errLer.message}` };
+  const tokens = (atual?.branding_tokens as Record<string, unknown> | null) ?? {};
+  const gradeAtual = (tokens.grade as Record<string, unknown> | undefined) ?? {};
+  const novos = { ...tokens, grade: { ...gradeAtual, tamanhos: lida.lista } };
+
+  const { error } = await admin
+    .from("tenant_branding")
+    .upsert({ branding_tokens: novos }, { onConflict: "tenant_id" });
+  if (error) return { ok: false, erro: `Falha ao salvar os tamanhos: ${error.message}` };
+
+  await auditar(admin, gestor.id, "grade.tamanhos_alterados", "tenant_branding", null, { tamanhos: lida.lista });
+  revalidatePath("/configuracoes/cadastro");
+  revalidatePath("/produtos", "layout");
+  return { ok: true, lista: lida.lista };
+}
+
+// ---- M56-G3: fotos do produto no painel (E6, D21: capa + 5) ---------------
+// Sobe no bucket `produtos` em <empresa>/<item>/<posicao>-<carimbo>.<ext> pela
+// service_role; o caminho e montado aqui, nunca vem do navegador. A posicao
+// 0 e a capa (a vitrine usa item_images position 0 antes de foto_url).
+type ResultadoFoto = ResultadoAcao & { fotos?: { url: string; position: number }[] };
+
+async function fotosDoItem(admin: AdminClient, itemId: string) {
+  const { data } = await admin
+    .from("item_images")
+    .select("url, position")
+    .eq("item_id", itemId)
+    .order("position", { ascending: true });
+  return (data ?? []) as { url: string; position: number }[];
+}
+
+async function itemDaEmpresa(admin: AdminClient, itemId: unknown): Promise<{ id: string; sku: string } | null> {
+  const id = String(itemId ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const { data } = await admin.from("catalog_items").select("id, sku").eq("id", id).maybeSingle();
+  return data ?? null;
+}
+
+export async function enviarFotoProduto(form: FormData): Promise<ResultadoFoto> {
+  const gestor = await gestaoAtual();
+  if (!gestor) return { ok: false, erro: "Sem permissão para esta ação." };
+
+  const posicao = posicaoValida(form.get("posicao"));
+  if (posicao === null) return { ok: false, erro: "Posição da foto inválida (0 a 5)." };
+  const arq = form.get("foto");
+  if (!(arq instanceof File)) return { ok: false, erro: "Escolha uma imagem." };
+  if (arq.size > 2 * 1024 * 1024) return { ok: false, erro: "Imagem acima de 2 MB." };
+  const bytes = new Uint8Array(await arq.arrayBuffer());
+  const foto = validarFoto({ tipo: arq.type, bytes });
+  if (!foto.ok) return foto;
+
+  const admin = createAdminClient();
+  const item = await itemDaEmpresa(admin, form.get("itemId"));
+  if (!item) return { ok: false, erro: "Produto não encontrado. Salve o produto antes de enviar fotos." };
+
+  const tenantId = getCurrentTenantId();
+  const caminho = caminhoFoto(tenantId, item.id, posicao, foto.ext, Date.now());
+  const up = await admin.storage.from("produtos").upload(caminho, Buffer.from(bytes), {
+    contentType: foto.contentType,
+    upsert: false,
+  });
+  if (up.error) return { ok: false, erro: `Falha ao enviar a imagem: ${up.error.message}` };
+  const url = admin.storage.from("produtos").getPublicUrl(caminho).data.publicUrl;
+
+  const { data: anterior } = await admin
+    .from("item_images")
+    .select("url")
+    .eq("item_id", item.id)
+    .eq("position", posicao)
+    .maybeSingle();
+  const { error } = await admin
+    .from("item_images")
+    .upsert({ item_id: item.id, position: posicao, url }, { onConflict: "item_id,position" });
+  if (error) {
+    await admin.storage.from("produtos").remove([caminho]);
+    return { ok: false, erro: `Falha ao gravar a foto: ${error.message}` };
+  }
+  // Foto trocada: o arquivo antigo fica no bucket (nada se apaga sozinho;
+  // a URL antiga vai para o audit_log).
+
+  await auditar(admin, gestor.id, "produto.foto_enviada", "catalog_items", item.id, {
+    sku: item.sku,
+    posicao,
+    url,
+    antes: anterior?.url ?? null,
+  });
+  revalidatePath("/configuracoes/cadastro");
+  revalidatePath("/produtos", "layout");
+  return { ok: true, fotos: await fotosDoItem(admin, item.id) };
+}
+
+export async function removerFotoProduto(input: { itemId: string; posicao: number }): Promise<ResultadoFoto> {
+  const gestor = await gestaoAtual();
+  if (!gestor) return { ok: false, erro: "Sem permissão para esta ação." };
+  const posicao = posicaoValida(input?.posicao);
+  if (posicao === null) return { ok: false, erro: "Posição da foto inválida (0 a 5)." };
+
+  const admin = createAdminClient();
+  const item = await itemDaEmpresa(admin, input?.itemId);
+  if (!item) return { ok: false, erro: "Produto não encontrado." };
+
+  const { data: anterior } = await admin
+    .from("item_images")
+    .select("url")
+    .eq("item_id", item.id)
+    .eq("position", posicao)
+    .maybeSingle();
+  if (!anterior) return { ok: true, fotos: await fotosDoItem(admin, item.id) };
+
+  const { error } = await admin.from("item_images").delete().eq("item_id", item.id).eq("position", posicao);
+  if (error) return { ok: false, erro: `Falha ao tirar a foto: ${error.message}` };
+  // o arquivo fica no bucket (nada se apaga sozinho); a URL vai para o audit_log
+
+  await auditar(admin, gestor.id, "produto.foto_removida", "catalog_items", item.id, {
+    sku: item.sku,
+    posicao,
+    antes: anterior.url,
+  });
+  revalidatePath("/configuracoes/cadastro");
+  revalidatePath("/produtos", "layout");
+  return { ok: true, fotos: await fotosDoItem(admin, item.id) };
 }

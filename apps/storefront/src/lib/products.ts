@@ -18,6 +18,8 @@ export type VarejoProduct = {
   grupoPai: string | null;
   /** Grade (0051): rótulo da variante (ex.: Modelo 2). */
   cor: string | null;
+  /** Grade cor x tamanho (M56-G3, D22): tamanho da variante (ex.: M). null = sem tamanho. */
+  tamanho: string | null;
   /** Oferta (0053): aparece no banner de Ofertas. */
   emOferta: boolean;
   /** Destaque (0053): aparece no banner de Destaques. */
@@ -45,6 +47,7 @@ type ItemPriceWithCatalogItem = {
     description: string | null;
     grupo_pai: string | null;
     cor: string | null;
+    tamanho: string | null;
     em_oferta: boolean;
     em_destaque: boolean;
     lancamento_ate: string | null;
@@ -77,7 +80,7 @@ export async function getStoreProducts(): Promise<VarejoProduct[]> {
   const { data, error } = await supabase
     .from("item_prices")
     .select(
-      "price, min_quantity, valid_from, valid_until, catalog_items!inner(id, sku, name, category, active, foto_url, description, grupo_pai, cor, em_oferta, em_destaque, lancamento_ate, item_images(url, position))"
+      "price, min_quantity, valid_from, valid_until, catalog_items!inner(id, sku, name, category, active, foto_url, description, grupo_pai, cor, tamanho, em_oferta, em_destaque, lancamento_ate, item_images(url, position))"
     )
     .eq("channel", channel)
     .eq("catalog_items.active", true)
@@ -125,6 +128,7 @@ export async function getStoreProducts(): Promise<VarejoProduct[]> {
       description: item.description,
       grupoPai: item.grupo_pai,
       cor: item.cor,
+      tamanho: item.tamanho,
       emOferta: item.em_oferta,
       emDestaque: item.em_destaque,
       emLancamento: ehLancamento(item.lancamento_ate),
@@ -163,7 +167,7 @@ export type PaginaProduto = {
   principal: VarejoProduct;
   selecionado: VarejoProduct;
   variantes: VarejoProduct[];
-  /** Info/detalhes do produto principal: item_images position 1-4. */
+  /** Fotos adicionais do produto principal: item_images position 1-5 (D21: capa + 5). */
   galeria: string[];
 };
 
@@ -177,6 +181,7 @@ type ItemPagina = {
   description: string | null;
   grupo_pai: string | null;
   cor: string | null;
+  tamanho: string | null;
   em_oferta: boolean;
   em_destaque: boolean;
   lancamento_ate: string | null;
@@ -203,19 +208,22 @@ export async function getPaginaProduto(
   if (!base || !base.active) return null;
   const grupo = base.grupo_pai ?? base.sku;
 
-  const { data, error } = await supabase
-    .from("catalog_items")
-    .select(
-      "id, sku, name, category, active, foto_url, description, grupo_pai, cor, em_oferta, em_destaque, lancamento_ate, item_images(url, position), item_prices(price, min_quantity, valid_from, valid_until, channel)"
-    )
-    .or(`sku.eq.${grupo},grupo_pai.eq.${grupo}`)
-    .eq("active", true)
-    .returns<ItemPagina[]>();
+  // M56-G3 (achado A3): duas consultas com .eq em vez de .or com o SKU
+  // dentro do texto do filtro (SKU importado com virgula ou parentese
+  // quebraria ou mudaria o filtro).
+  const colunas =
+    "id, sku, name, category, active, foto_url, description, grupo_pai, cor, tamanho, em_oferta, em_destaque, lancamento_ate, item_images(url, position), item_prices(price, min_quantity, valid_from, valid_until, channel)";
+  const [porSku, porGrupo] = await Promise.all([
+    supabase.from("catalog_items").select(colunas).eq("sku", grupo).eq("active", true).returns<ItemPagina[]>(),
+    supabase.from("catalog_items").select(colunas).eq("grupo_pai", grupo).eq("active", true).returns<ItemPagina[]>(),
+  ]);
+  const error = porSku.error ?? porGrupo.error;
   if (error) {
     console.error("getPaginaProduto:", error.message);
     return null;
   }
-  if (!data || data.length === 0) return null;
+  const data = [...new Map([...(porSku.data ?? []), ...(porGrupo.data ?? [])].map((i) => [i.id, i])).values()];
+  if (data.length === 0) return null;
 
   const { data: cdRows, error: cdError } = await supabase
     .from("item_stock_cd_public")
@@ -247,6 +255,7 @@ export async function getPaginaProduto(
       description: item.description,
       grupoPai: item.grupo_pai,
       cor: item.cor,
+      tamanho: item.tamanho,
       emOferta: item.em_oferta,
       emDestaque: item.em_destaque,
       emLancamento: ehLancamento(item.lancamento_ate),
@@ -262,7 +271,7 @@ export async function getPaginaProduto(
   const selecionado =
     (varianteSku ? variantes.find((v) => v.sku === varianteSku) : undefined) ?? principal;
   const galeria = (principalRaw.item_images ?? [])
-    .filter((img) => img.position >= 1 && img.position <= 4)
+    .filter((img) => img.position >= 1 && img.position <= 5)
     .sort((a, b) => a.position - b.position)
     .map((img) => img.url);
 

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Situação | `GATE_CONCLUIDO` no código (19/12/2026): validado no localhost; marco avançado para `f63ad15` / `0064`; falta (Joaquim) "commit local" e "push" |
+| Situação | `GATE_CONCLUIDO` no código (19/12/2026): validado no localhost; marco avançado para `f63ad15` / `0064`; commit `49efb0a` com push em 19/12 |
 | Ambiente | TESTE (`ozvylnaipubrmaadikvk`), só leitura nesta sync (sem migration). Produção (`qfggetvashdxyuvlhihq`) fora do escopo |
 | Origem (só leitura) | `F:\newproject\nuvem-de-papel\nuvem-de-papel-staging`, `origin/staging` |
 | Marco anterior | código `2a7514f` (19/12), migrations até `0064` |

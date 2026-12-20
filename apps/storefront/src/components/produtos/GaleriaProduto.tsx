@@ -17,7 +17,7 @@ export function GaleriaProduto({
   fotoUrl: string | null;
   galeria: string[];
 }) {
-  const fotos = Array.from(new Set([fotoUrl, ...galeria].filter((f): f is string => !!f))).slice(0, 5);
+  const fotos = Array.from(new Set([fotoUrl, ...galeria].filter((f): f is string => !!f))).slice(0, 6);
   const [ativa, setAtiva] = useState(fotos[0] ?? null);
 
   return (

@@ -5,6 +5,9 @@ import { getCombinaCom, getPaginaProduto } from "@/lib/products";
 import { GaleriaProduto } from "@/components/produtos/GaleriaProduto";
 import { ProductImage } from "@/components/ProductImage";
 import { ProductActions } from "@/components/produtos/ProductActions";
+import { SeletorGrade } from "@/components/produtos/SeletorGrade";
+import { getTamanhosGrade } from "@/lib/grade-empresa";
+import { rotuloVariante } from "@/lib/grade";
 
 function moeda(valor: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);
@@ -35,6 +38,10 @@ export default async function PaginaProdutoPage({
   if (!pagina) notFound();
   const { principal, selecionado, variantes, galeria } = pagina;
   const combina = await getCombinaCom(selecionado.sku);
+  // M56-G3 (2A): alguma variante com tamanho = 2 seletores (Cor e Tamanho).
+  const comTamanho = variantes.some((v) => !!v.tamanho);
+  const ordemTamanhos = comTamanho ? await getTamanhosGrade() : [];
+  const rotulo = rotuloVariante(selecionado.cor, selecionado.tamanho);
 
   return (
     <>
@@ -52,14 +59,23 @@ export default async function PaginaProdutoPage({
           </h1>
           <div style={{ fontSize: 13, color: "var(--ink-soft)", marginBottom: 14 }}>
             SKU: {selecionado.sku}
-            {selecionado.cor ? ` · ${selecionado.cor}` : ""}
+            {rotulo ? ` · ${rotulo}` : ""}
           </div>
           <div style={{ fontSize: 34, fontWeight: 700, marginBottom: 12 }}>{moeda(selecionado.price)}</div>
           {selecionado.description && (
             <p style={{ lineHeight: 1.6, color: "var(--ink)", margin: "0 0 22px", fontSize: 15 }}>{selecionado.description}</p>
           )}
 
-          {variantes.length > 1 && (
+          {comTamanho && (
+            <SeletorGrade
+              principalSku={principal.sku}
+              variantes={variantes}
+              selecionadoSku={selecionado.sku}
+              ordemTamanhos={ordemTamanhos}
+            />
+          )}
+
+          {!comTamanho && variantes.length > 1 && (
             <>
               <div
                 style={{

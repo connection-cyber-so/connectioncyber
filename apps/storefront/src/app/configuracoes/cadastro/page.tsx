@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { PAPEIS_GESTAO } from "@/lib/rbac";
 import { getCurrentTenantId } from "@/lib/tenant";
+import { getTamanhosGrade } from "@/lib/grade-empresa";
 import { carregarGrupos, tituloGrupo } from "@/lib/gruposSetores";
 import {
   CadastrosTelaUnica,
@@ -76,7 +77,7 @@ export default async function CadastroPage() {
     admin
       .from("catalog_items")
       .select(
-        "id, sku, name, category, group_name, subgroup_name, active, fabricante, notes, detalhes_produto, hide_price_table, em_oferta, em_destaque, lancamento_ate, grupo_pai, cor, last_adjusted_at, foto_url, description, item_fiscal_data(gtin, ncm, cst_csosn, cest, origem, unit, icms_rate, ipi_rate, weight_kg, weight_gross_kg, cst_pis, cst_cofins, icms_base_pct, cst_ibscbs, cclass_trib, gtin_tributavel), item_commercial_data(preco_custo, cost_price, margin_percent, min_stock), item_prices(price, min_quantity, channel), item_supplier_data(supplier_sku, manufacturer_ref, supplier_name, manufacturer, source_type, source_url, pack_qty, master_qty, gtin_inner, gtin_master, emb_comprimento_cm, emb_altura_cm, emb_largura_cm, emb_peso_kg, master_comprimento_cm, master_altura_cm, master_largura_cm, master_peso_kg), item_stock_by_location(location_id, stock_on_hand), item_images(url, position)"
+        "id, sku, name, category, group_name, subgroup_name, active, fabricante, notes, detalhes_produto, hide_price_table, em_oferta, em_destaque, lancamento_ate, grupo_pai, cor, tamanho, last_adjusted_at, foto_url, description, item_fiscal_data(gtin, ncm, cst_csosn, cest, origem, unit, icms_rate, ipi_rate, weight_kg, weight_gross_kg, cst_pis, cst_cofins, icms_base_pct, cst_ibscbs, cclass_trib, gtin_tributavel), item_commercial_data(preco_custo, cost_price, margin_percent, min_stock), item_prices(price, min_quantity, channel), item_supplier_data(supplier_sku, manufacturer_ref, supplier_name, manufacturer, source_type, source_url, pack_qty, master_qty, gtin_inner, gtin_master, emb_comprimento_cm, emb_altura_cm, emb_largura_cm, emb_peso_kg, master_comprimento_cm, master_altura_cm, master_largura_cm, master_peso_kg), item_stock_by_location(location_id, stock_on_hand), item_images(url, position)"
       )
       .order("name", { ascending: true }),
     // Bloco 5 passo 3: clientes reais (antes os contadores e a ficha eram fixos)
@@ -315,6 +316,7 @@ export default async function CadastroPage() {
       lancamentoAte: p.lancamento_ate ? String(p.lancamento_ate).slice(0, 10) : "",
       grupoPai: p.grupo_pai ?? null,
       cor: p.cor ?? null,
+      tamanho: p.tamanho ?? null,
       lastAdjustedAt: p.last_adjusted_at
         ? String(p.last_adjusted_at).slice(0, 10)
         : "",
@@ -377,6 +379,8 @@ export default async function CadastroPage() {
     g.setores.map((nome) => ({ nome, grupo: tituloGrupo(g.nome) }))
   );
 
+  // M56-G3 (1A): lista de tamanhos da loja para o seletor do cadastro
+  const tamanhosGrade = [...(await getTamanhosGrade())];
   return (
     <CadastrosTelaUnica
       fornecedoresReais={fornecedoresReais}
@@ -387,6 +391,7 @@ export default async function CadastroPage() {
       clientes={clientes}
       locaisEstoque={locaisEstoque}
       setoresLoja={setoresLoja}
+      tamanhosGrade={tamanhosGrade}
     />
   );
 }
