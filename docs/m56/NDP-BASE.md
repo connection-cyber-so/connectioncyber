@@ -32,9 +32,23 @@ Na próxima sincronização, um diff da NDP nestes arquivos não entra direto: t
 | `app/configuracoes/cadastro/actions.ts`, `components/conta/CadastrosTelaUnica.tsx` | G3 | Tamanho, lista de tamanhos da loja e envio de fotos no painel |
 | `lib/grade.ts`, `lib/grade-empresa.ts`, `lib/foto-produto.ts` (só existem aqui) | G3 | Regras da grade com tamanho e das fotos |
 
+## Banco que diverge da NDP de propósito
+A ConnectionCyber está à frente da NDP nestes pontos. Toda empresa nova nasce com eles. Uma migration nova da NDP que mexa nestas tabelas não entra direto: a nossa versão tem de manter o que está aqui. Decisão do Joaquim, 19/12/2026 (opção 1): seguir à frente e registrar; levar à NDP só numa fase própria dela.
+
+| Tabela / campo | Só aqui desde | Na NDP | Por quê |
+|---|---|---|---|
+| `catalog_items.tamanho` (texto, 1 a 20 letras, check `catalog_items_tamanho_check`) | `0073` (G1, 15/12/2026) | não existe | D22: grade cor × tamanho. Vazio = sem tamanho; papelaria funciona igual |
+| `item_images.position` com check 0 a 5 (`item_images_position_check`) | `0073` | sem limite | D21: capa + 5 fotos |
+| `tenant_branding.branding_tokens.grade.tamanhos` (lista no jsonb, sem tabela nova) | G3, 19/12/2026, sem migration | não existe | Lista de tamanhos de cada empresa (padrão P, M, G, GG, XG) |
+
+<!-- linhas lidas por scripts/m56-ndp-diff.mjs: migration nova da NDP que citar estas tabelas gera aviso -->
+vigiar_tabela: catalog_items
+vigiar_tabela: item_images
+vigiar_tabela: tenant_branding
+
 ## Como sincronizar (resumo)
 1. `node scripts/m56-ndp-diff.mjs` (só leitura): lista commits, migrations e arquivos novos da NDP desde o marco.
 2. Gravar `RELATORIO-M56-SYNC-NDP-NN.md`, com cada commit classificado em IGUAL, AJUSTE ou FORA.
 3. Código: aplicar o diff de `src/` da NDP em `apps/storefront/src`, com a empresa (`getCurrentTenantId()`) no lugar de `NUVEM_DE_PAPEL_TENANT_ID` e a marca (`getMarca()`) no lugar dos textos da NDP.
-4. Banco: cada migration nova da NDP vira uma migration nossa (`00NN_m56_sync_...`) com preflight, teste, rollback e verificação; a empresa fixa `…0001` vira `tenant_id`. O Joaquim roda no TESTE.
+4. Banco: cada migration nova da NDP vira uma migration nossa (`00NN_m56_sync_...`) com preflight, teste, rollback e verificação; a empresa fixa `…0001` vira `tenant_id`. Se o script avisar "mexe em tabela vigiada", conferir a seção "Banco que diverge" acima e manter o que é só nosso. O Joaquim roda no TESTE.
 5. Só depois de testar: atualizar as linhas `ndp_codigo` e `ndp_migration` acima.
