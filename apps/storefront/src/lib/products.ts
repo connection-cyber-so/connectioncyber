@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { carregarGrupos } from "@/lib/gruposSetores";
 import { ehLancamento } from "@/lib/lancamento";
+import { getCurrentTenantId } from "@/lib/tenant";
 
 export type VarejoProduct = {
   id: string;
@@ -55,33 +56,24 @@ type ItemPriceWithCatalogItem = {
   };
 };
 
-// Vitrine da loja: visitante/equipe veem varejo; revenda ativa ve atacado
-// (mesmo SKU, preço B). Faixa vigente escolhida por menor min_quantity —
-// "preço a partir de" — mesma regra de exibição do PDV (F6).
-export async function getStoreProducts(): Promise<VarejoProduct[]> {
-  const supabase = createClient();
-
-  let channel: "varejo" | "atacado" = "varejo";
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (user) {
-    const { data: profile } = await supabase
-      .from("varejo_profiles")
-      .select("role, status")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    if (profile?.status === "ativo" && profile.role === "revenda") {
-      channel = "atacado";
-    }
-  }
-
+// Itens da vitrine um por um (sem juntar a grade): cada modelo com o preco
+// exato do canal, foto principal e saldo livre. Usado pela vitrine (que depois
+// junta a grade em cards) e pelo feed do catalogo do Meta/WhatsApp (NDP a2c696d,
+// 21/12/2026; na M56 desde a SYNC-NDP-04).
+async function carregarItensVitrine(
+  supabase: ReturnType<typeof createClient>,
+  channel: "varejo" | "atacado"
+): Promise<VarejoProduct[]> {
   const agora = new Date().toISOString();
+  // M56 (22/12/2026, vazamento V1): item_prices não tem tenant_id e fica fora do
+  // escopo automático (TABELAS_SEM_EMPRESA), e a RLS pública libera o varejo de
+  // toda empresa. Sem este filtro a vitrine da A listava produto da B.
   const { data, error } = await supabase
     .from("item_prices")
     .select(
       "price, min_quantity, valid_from, valid_until, catalog_items!inner(id, sku, name, category, active, foto_url, description, grupo_pai, cor, tamanho, em_oferta, em_destaque, lancamento_ate, item_images(url, position))"
     )
+    .eq("catalog_items.tenant_id", getCurrentTenantId())
     .eq("channel", channel)
     .eq("catalog_items.active", true)
     .lte("valid_from", agora)
@@ -91,7 +83,7 @@ export async function getStoreProducts(): Promise<VarejoProduct[]> {
     .returns<ItemPriceWithCatalogItem[]>();
 
   if (error) {
-    console.error("getStoreProducts:", error.message);
+    console.error("carregarItensVitrine:", error.message);
     return [];
   }
 
@@ -101,14 +93,10 @@ export async function getStoreProducts(): Promise<VarejoProduct[]> {
     .from("item_stock_cd_public")
     .select("item_id, stock_on_hand")
     .returns<{ item_id: string; stock_on_hand: number }[]>();
-  if (cdError) console.error("getStoreProducts cd:", cdError.message);
+  if (cdError) console.error("carregarItensVitrine cd:", cdError.message);
   const saldoCd = new Map((cdRows ?? []).map((r) => [r.item_id, Number(r.stock_on_hand)]));
 
   const porItem = new Map<string, VarejoProduct>();
-  // Grade (0051): variante (ex.: BLT38A) nao vira card proprio - aparece
-  // na pagina do produto principal (BLT38). Desde 17/12/2026 o card do
-  // principal resume os modelos: menor preco e saldo somado.
-  const modelosDe = new Map<string, VarejoProduct[]>();
   for (const row of data ?? []) {
     const item = row.catalog_items;
     if (porItem.has(item.id)) continue; // ordenado: primeira linha é a base
@@ -135,7 +123,40 @@ export async function getStoreProducts(): Promise<VarejoProduct[]> {
     });
   }
 
-  const todos = [...porItem.values()];
+  return [...porItem.values()];
+}
+
+/** Feed do catalogo (Meta/WhatsApp): sempre preco de varejo, um item por modelo. */
+export async function getItensFeedCatalogo(): Promise<VarejoProduct[]> {
+  return carregarItensVitrine(createClient(), "varejo");
+}
+
+// Vitrine da loja: visitante/equipe veem varejo; revenda ativa ve atacado
+// (mesmo SKU, preço B). Faixa vigente escolhida por menor min_quantity —
+// "preço a partir de" — mesma regra de exibição do PDV (F6).
+export async function getStoreProducts(): Promise<VarejoProduct[]> {
+  const supabase = createClient();
+
+  let channel: "varejo" | "atacado" = "varejo";
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (user) {
+    const { data: profile } = await supabase
+      .from("varejo_profiles")
+      .select("role, status")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (profile?.status === "ativo" && profile.role === "revenda") {
+      channel = "atacado";
+    }
+  }
+
+  const todos = await carregarItensVitrine(supabase, channel);
+  // Grade (0051): variante (ex.: BLT38A) nao vira card proprio - aparece
+  // na pagina do produto principal (BLT38). Desde 17/12/2026 o card do
+  // principal resume os modelos: menor preco e saldo somado.
+  const modelosDe = new Map<string, VarejoProduct[]>();
   for (const p of todos) {
     if (!p.grupoPai || p.grupoPai === p.sku) continue;
     const lista = modelosDe.get(p.grupoPai) ?? [];

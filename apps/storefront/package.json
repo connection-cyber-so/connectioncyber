@@ -11,7 +11,7 @@
     "predev": "node scripts/check-node-version.mjs",
     "prebuild": "node scripts/check-node-version.mjs",
     "pretest": "node scripts/check-node-version.mjs",
-    "test": "node --test tests/escopo-empresa.test.mjs tests/marca-tipos.test.mjs tests/grade.test.mjs tests/foto-produto.test.mjs"
+    "test": "node --test tests/escopo-empresa.test.mjs tests/marca-tipos.test.mjs tests/grade.test.mjs tests/foto-produto.test.mjs tests/vitrine-empresa.test.mjs tests/feed-meta.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",

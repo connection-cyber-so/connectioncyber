@@ -340,6 +340,31 @@ async function isolamentoEmpresaB(browser, ids, contaB, fotosA) {
   await page.context().close();
 }
 
+async function vitrineSemOutraEmpresa(browser) {
+  // Vazamento V1 (22/12/2026): a lista da vitrine (getStoreProducts) partia de
+  // item_prices, sem tenant_id, e a empresa A listava o produto da B.
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const busca = async (base) => {
+    await page.goto(`${base}/api/produtos/busca?q=${RODADA}`, { waitUntil: "domcontentloaded" });
+    return JSON.parse(await page.locator("body").innerText()).itens.map((i) => i.sku);
+  };
+  const skusA = await busca(BASE);
+  const skusB = await busca(BASE_B);
+  check("V1 busca da A acha o produto da A", skusA.includes(P), JSON.stringify(skusA));
+  check("V1 busca da A não traz o produto da B", !skusA.includes(BSKU), JSON.stringify(skusA));
+  check("V1 busca da B acha o produto da B", skusB.includes(BSKU), JSON.stringify(skusB));
+  check("V1 busca da B não traz produto da A", skusB.every((s) => s === BSKU), JSON.stringify(skusB));
+
+  await page.goto(`${BASE_B}/produtos`, { waitUntil: "networkidle" });
+  const vitrineB = await page.locator("body").innerText();
+  check("V1 vitrine /produtos da B não lista produto da A", !vitrineB.includes(NOME));
+  await page.goto(`${BASE}/produtos`, { waitUntil: "networkidle" });
+  const vitrineA = await page.locator("body").innerText();
+  check("V1 vitrine /produtos da A não lista produto da B", !vitrineA.includes(`Produto B ${RODADA}`));
+  await ctx.close();
+}
+
 // ---- execução --------------------------------------------------------------
 const { ids, contaA, contaB } = await semear();
 console.log(`rodada ${RODADA}: principal ${P}`);
@@ -348,6 +373,7 @@ try {
   const fotos = await painelEmpresaA(browser, ids, contaA);
   await vitrineEmpresaA(browser, ids, fotos);
   await isolamentoEmpresaB(browser, ids, contaB, fotos);
+  await vitrineSemOutraEmpresa(browser);
 } catch (e) {
   check("execução sem erro inesperado", false, e.message.split("\n")[0]);
 } finally {

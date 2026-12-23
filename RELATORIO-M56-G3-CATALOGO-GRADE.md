@@ -1,6 +1,6 @@
 # RELATÓRIO M56-G3 — Catálogo com grade e fotos (Mania de Moda)
 
-Situação: **GATE_EM_EXECUCAO, passos 1 a 6 feitos; falta o passo 7 (Joaquim: conferir as telas, "commit local" e "push")**.
+Situação: **GATE_CONCLUIDO (19/12/2026)**. Telas conferidas pelo Joaquim; commit `0e7e89f` (G3) e `4f1c65f` (opção 1: banco que diverge da NDP registrado e vigiado), com push em 19/12. Atualizado em 22/12/2026, na SYNC-NDP-04.
 Escopo aprovado em 19/12: "aprovado 1A 2A" (lista de tamanhos em `branding_tokens`, sem migration; página com 2 seletores).
 Ramo: `feat/m56-piloto-mania-de-modas` (último commit `49efb0a`, com push).
 Marco NDP: `f63ad15` / `0064`; `m56-ndp-diff` com 0 commits novos em 19/12 (não precisa de sincronização antes da G3).
@@ -57,7 +57,7 @@ Fora da G3:
 | 4 | Codar E1 a E6 + testes unitários | AUTO | feito |
 | 5 | e2e E7 no Docker com 2 empresas, mais tsc, lint e build | AUTO | feito: 29/29 |
 | 6 | Conferir no localhost (Mania) com o banco local; STATUS-MESTRE e relatório | AUTO | feito |
-| 7 | Conferir as telas, "commit local" e "push" | **JOAQUIM** | 10 min |
+| 7 | Conferir as telas, "commit local" e "push" | **JOAQUIM** | feito em 19/12: `0e7e89f`, `4f1c65f`, push |
 
 Não há SQL para o TESTE nesta fase (E2 usa coluna que já existe).
 
